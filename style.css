@@ -8,7 +8,7 @@
 */
 
 /* ========================================================
-   NGARKIMI I FONTIT LOKAL CUSTOM (TROPEA SERIF)
+   LOCAL CUSTOM FONT LOADING (TROPEA SERIF)
    ======================================================== */
 @font-face {
   font-family: 'Tropea';
@@ -30,9 +30,10 @@ html, body {
   overflow: hidden;
   background-color: #030308;
   position: fixed;
-  font-family: 'Tropea', 'Playfair Display', serif; /* Ndryshuar nga 'Inter' në 'Tropea' */
+  font-family: 'Tropea', 'Playfair Display', serif;
   -webkit-font-smoothing: antialiased;
 }
+
 #experience-container {
   position: relative;
   width: 100vw;
@@ -40,6 +41,14 @@ html, body {
   overflow: hidden;
   touch-action: none;
 }
+
+/* UI elements initially masked during Splash Screen execution */
+.init-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.2s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
 .main-header {
   position: absolute;
   top: 5dvh;
@@ -55,6 +64,7 @@ html, body {
 #heroTitle { fill-opacity: 0; stroke-dasharray: 1600; stroke-dashoffset: 1600; font-family: 'Tropea', serif !important; }
 #quality-toggle { position: absolute; right: 2dvw; top: 3.5dvh; z-index: 20; pointer-events: auto; background: rgba(0,0,0,0.45); color: #fff; border: 1px solid rgba(255,255,255,0.06); padding: 8px 12px; border-radius: 999px; cursor: pointer; font-size: 0.85rem; }
 #quality-toggle[aria-pressed="false"] { box-shadow: 0 4px 18px rgba(0,0,0,0.45); }
+
 .nav-title {
   font-family: 'Tropea', serif;
   color: #ffffff;
@@ -92,16 +102,62 @@ html, body {
 .nav-dot p { font-size: 0.75rem; color: #ffffff; margin: 0; display: none; }
 .nav-dot.active { opacity: 1; }
 .nav-dot.active p { display: block; }
+
+/* Breathing Atmospheric Vignette */
 .vignette {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle, transparent 20%, rgba(0, 0, 0, 0.9) 100%);
   pointer-events: none;
   z-index: 2;
+  animation: breatheAtmosphere 9s infinite ease-in-out;
+}
+
+
+/* ========================================================
+   GLOWING INTERACTIVE SYMBOL (SPLASH TRIGGER)
+   ======================================================== */
+#splash-trigger {
+  position: absolute;
+  bottom: 12dvh;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  outline: none;
+  display: none;
+  opacity: 0;
+  transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+#splash-trigger svg {
+  width: 64px;
+  height: 64px;
+  color: #ffd89b;
+  filter: drop-shadow(0 0 12px rgba(255, 216, 155, 0.65));
+  animation: pulseTrigger 2.2s infinite ease-in-out;
+}
+
+#splash-trigger:hover {
+  transform: translateX(-50%) scale(1.12);
+}
+
+@keyframes pulseTrigger {
+  0%, 100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 12px rgba(255, 216, 155, 0.5));
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.08);
+    filter: drop-shadow(0 0 28px rgba(255, 138, 0, 0.95));
+    opacity: 1;
+  }
 }
 
 /* ========================================================
-   DIZAJNI I ZVERFIZES DHE ARKITEKTURA E INTERAKSIONIT
+   ENVELOPE INTERACTION INTERFACES
    ======================================================== */
 .envelope-container {
   position: absolute;
@@ -124,8 +180,8 @@ html, body {
   align-items: center;
   margin-bottom: 12px;
   pointer-events: none;
-  opacity: 1 !important; /* Detyron elementin të jetë i dukshëm në fillim */
-  z-index: 110; /* Më i lartë se zarfi dhe letra (që janë 100 dhe 10) */
+  opacity: 1 !important;
+  z-index: 110;
   position: relative;
 }
 .prompt-text {
@@ -147,7 +203,6 @@ html, body {
   50% { transform: translateY(6px); opacity: 1; }
 }
 
-/* Gjendja e Qetësisë Bazë */
 .envelope-wrapper {
   position: relative;
   width: 120px;
@@ -163,7 +218,6 @@ html, body {
   transform: scale(1.05);
 }
 
-/* Gjendja e Hapur e Leximit Aktiv */
 .envelope-wrapper.is-open {
   width: 100%;
   height: 240px;
@@ -205,7 +259,6 @@ html, body {
   transform: rotateX(0deg);
 }
 
-/* Arkitektura e Letrës Brendshme - Hapësirë e Zgjeruar për Tekstin */
 .letter-sheet {
   position: absolute;
   bottom: 5px;
@@ -312,6 +365,7 @@ html, body {
   .envelope-wrapper.is-open { height: 280px; }
   .letter-sheet { height: calc(100% + 110px); }
   .letter-sheet .story-text { font-size: 1rem; }
+  #splash-trigger svg { width: 52px; height: 52px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

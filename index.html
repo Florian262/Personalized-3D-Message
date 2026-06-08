@@ -1,17 +1,25 @@
 <!DOCTYPE html>
-<html lang="sq">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Udhëtimi Ynë Qiellor</title>
+  <title>Our Celestial Journey</title>
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght=300;400;600&display=swap" rel="stylesheet">
 </head>
 <body>
   <div id="experience-container">
-    <header class="main-header">
+    
+    <button id="splash-trigger" aria-label="Start Journey" title="Click to begin">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
+      </svg>
+    </button>
+
+    <header class="main-header init-hidden">
       <div class="headline-wrap">
         <svg class="headline-svg" viewBox="0 0 1200 160" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           <defs>
@@ -23,26 +31,25 @@
           <text id="heroTitle" x="50%" y="52%" text-anchor="middle" dominant-baseline="middle"
                 font-family="Tropea, serif" font-weight="600" font-size="48"
                 fill="url(#goldGrad)" stroke="rgba(255,200,120,0.95)" stroke-width="1.2" stroke-linejoin="round">
-            Udhëtimi Ynë Qiellor
+            Our Celestial Journey
           </text>
         </svg>
-        <p class="nav-subtitle">Një udhëtim i shkruar në yje, i vulosur në dashuri.</p>
+        <p class="nav-subtitle">A journey written in the stars, sealed in love.</p>
       </div>
-      <button id="quality-toggle" aria-pressed="false" title="Ndrysho cilësinë">Lartë</button>
+      <button id="quality-toggle" aria-pressed="false" title="Toggle Quality">High</button>
     </header>
 
-    <div class="timeline-nav">
-      <div id="step-01" class="nav-dot active"><span>01</span> <p>Fillimi</p></div>
-      <div id="step-02" class="nav-dot"><span>02</span> <p>Maturimi</p></div>
-      <div id="step-03" class="nav-dot"><span>03</span> <p>Premtimi</p></div>
+    <div class="timeline-nav init-hidden">
+      <div id="step-01" class="nav-dot active"><span>01</span> <p>The Beginning</p></div>
+      <div id="step-02" class="nav-dot"><span>02</span> <p>Maturation</p></div>
+      <div id="step-03" class="nav-dot"><span>03</span> <p>The Promise</p></div>
     </div>
 
     <div class="vignette"></div>
 
-    <div class="envelope-container">
-      
+    <div class="envelope-container init-hidden">
       <div id="scroll-prompt" class="scroll-prompt-wrapper" style="opacity: 1; display: flex;">
-        <p class="prompt-text">Hape Letrën</p>
+        <p class="prompt-text">Open the Letter</p>
         <svg class="prompt-arrow" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
         </svg>
@@ -56,24 +63,24 @@
             
             <div id="text-scene-1" class="letter-scene active">
               <p class="story-text">
-                Para se të të njoftoja ty, bota ishte thjesht një ndjekje pas kënaqësive kalimtare... derisa rrugët tona u kryqëzuan. Ditën kur m'u desh të largohesha për studime dhe pashë lotët në sytë e tu, e dita me gjithë shpirt: ti ishe e shkruara ime, dhurata ime nga Zoti. ❤️
+                Before I met you, the world was just a pursuit of fleeting pleasures... until our paths crossed. The day I had to leave for my studies and saw the tears in your eyes, I knew with all my soul: you were my destiny, my true gift from God. ❤️
               </p>
             </div>
 
             <div id="text-scene-2" class="letter-scene">
               <p class="story-text">
-                Në fillim, nuk dija si të të respektoja apo të të kuptoja ashtu siç e meritoje. Por përmes bisedave tona, lojërave dhe kohës bashkë, ti më ndryshove. Për shkakun tënd, unë u bëra një burrë më i mirë. Sa herë që jam pranë teje, shpirti im gjen një paqe të vecant.
+                In the beginning, I didn't know how to respect or understand you the way you deserved. But through our conversations, games, and time shared together, you transformed me. Because of you, I became a better man. Every time I am near you, my soul finds a unique, profound peace.
               </p>
             </div>
 
             <div id="text-scene-3" class="letter-scene climax-scene">
-              <h2 class="climax-title">Gëzuar Ditëlindjen, Jeta Ime!</h2>
+              <h2 class="climax-title">Happy Birthday, My Life!</h2>
               <p class="story-text" style="margin-bottom: 12px;">
-                Lutja ime më e madhe është që kjo dashuri të na afrojë sa më pranë Allahut dhe ta adhurojmë Atë përmes lidhjes somë. Kjo është vetëm fillimi i miliona kujtimeve që na presin në të ardhmen. Dhe Allahu na thot ne Kur'an:
+                My greatest prayer is that this love brings us ever closer to Allah and that we worship Him through our sacred bond. This is only the beginning of millions of memories waiting for us in the future. As Allah beautifully tells us in the Qur'an:
               </p>
               <div class="quran-divider"></div>
               <p class="quran-verse">
-                "Dhe nga argumentet e Tij është që Ju krijoi nga vetvetja bashkëshortet tuaja, që të gjeni qetësi tek ato, dhe mes jush krijoi dashuri e mëshirë..." <br><span class="verse-ref">— Kur'an, Er-Rum: 21</span>
+                "And of His signs is that He created for you from yourselves mates that you may find tranquility in them; and He placed between you affection and mercy..." <br><span class="verse-ref">— Qur'an, Ar-Rum: 21</span>
               </p>
             </div>
 
