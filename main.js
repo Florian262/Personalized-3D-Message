@@ -14,7 +14,8 @@ const CONFIG = {
   coupleCenterZ: -13.0
 };
 
-const isMobileDevice = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+// Robust capacity-driven mobile assessment layer (bypasses masking browsers)
+const isMobileDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
 const lowPowerCpu = navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4;
 const memoryLimited = navigator.deviceMemory && navigator.deviceMemory < 4;
 
@@ -33,18 +34,23 @@ function createCircleTexture() {
   canvas.width = 16;
   canvas.height = 16;
   const ctx = canvas.getContext('2d');
+  
   const gradient = ctx.createRadialGradient(8, 8, 0, 8, 8, 8);
   gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  gradient.addColorStop(0.80, 'rgba(255, 255, 255, 1)'); // Holds solid opacity through the core
+  gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');    // Drops off instantly at the perimeter
+  
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 16, 16);
-  return new THREE.CanvasTexture(canvas);
+  
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.minFilter = THREE.LinearFilter; // Clean up interpolation aliases
+  return texture;
 }
 
 // ========================================================
 // 3. GPU SHADER INFRASTRUCTURE (FOG-FREE HIGH RESOLUTION)
 // ========================================================
-
 const vertexShader = `
   precision highp float;
 
@@ -55,6 +61,7 @@ const vertexShader = `
   uniform float uGlobalScale;
   uniform float uMotionTime;
   uniform float uAmbientTime;
+  uniform float uIsMobile;
   
   attribute vec3 aPositionCloud;
   attribute vec3 aPositionPeople;
@@ -67,15 +74,13 @@ const vertexShader = `
   varying vec3 vWorldPos;
   varying float vGlow;
   varying float vIsDust;
-  varying float vShineBoost; // Added to pass the extra shine brightness to the fragment shader
+  varying float vShineBoost; 
 
   void main() {
     vIsDust = aIsCosmicDust;
     vGlow = aGlowIntensity;
-    vShineBoost = 1.0; // Default brightness factor
+    vShineBoost = 1.0; 
 
-    // 1. THE PERFECT CRUNCH DEAD-ZONE
-    // Completely stops drawing when the text is squashed into an undistinguishable point
     if (uSplashToCloud > 0.22 && uSplashToCloud < 0.27) {
       gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
       gl_PointSize = 0.0;
@@ -85,36 +90,27 @@ const vertexShader = `
     vec3 baseSplash = mix(aPositionCloud, aPositionSplash, uSplashDraw);
     vec3 currentPos;
     
-    // Advanced transition tracking math: Splash text -> Cloud layout
     if (uSplashToCloud > 0.0) {
       vec3 targetCenter = vec3(0.0, 0.0, -13.0);
       if (uSplashToCloud <= 0.25) {
-        // Phase A: Rapid inward structural collapse toward central focal coordinate
         float tComp = uSplashToCloud / 0.25;
         currentPos = mix(aPositionSplash, targetCenter, tComp);
       } else {
-        // Phase B: Explosive outward kinetic bloom easing safely into target Cloud Line
         float tExplode = (uSplashToCloud - 0.25) / 0.75;
         float forceCurve = sin(tExplode * 3.14159) * 28.0 * (1.0 - tExplode);
         vec3 explodedTarget = targetCenter + aExplodeDir * forceCurve;
         currentPos = mix(explodedTarget, aPositionCloud, tExplode);
 
-        // 2. DETERMINISTIC GPU HASH GENERATOR (Dynamic Particle Culler)
         float pHash = fract(sin(dot(aExplodeDir.xy, vec2(12.9898, 78.233))) * 43758.5453);
-
-        // As the explosion expands (tExplode shifts from 0.0 to 0.4), scale the threshold from 20% to 100%
         float visibilityThreshold = mix(0.20, 1.0, smoothstep(0.0, 0.4, tExplode));
 
         if (pHash > visibilityThreshold) {
-          // Drops computational overhead instantly for 80% of particles at blast-off
           gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
           gl_PointSize = 0.0;
           return;
         }
 
-        // Adjust properties for active particles
         if (pHash <= 0.20) {
-          // Core Shockwave Sparks: Make early particles 3.5x larger and 4x brighter, then fade to normal
           float coreFade = smoothstep(0.0, 0.5, tExplode);
           vShineBoost = mix(4.0, 1.0, coreFade);
         } else {
@@ -125,7 +121,6 @@ const vertexShader = `
       currentPos = baseSplash;
     }
 
-    // Switch focus matrices cleanly onto primary layout timelines after splash exit
     if (uSplashToCloud >= 1.0) {
       vec3 mixedPos = mix(aPositionCloud, aPositionPeople, uTransition);
       currentPos = mix(mixedPos, aPositionGalaxy, uGalaxyExpand);
@@ -141,7 +136,6 @@ const vertexShader = `
     vec4 mvPosition = modelViewMatrix * vec4(currentPos, 1.0);
     float sceneMultiplier = mix(75.0, 260.0, uGalaxyExpand);
     
-    // Incandescent light burst amplification calculated right at the focal center
     float compressionGlowBonus = 0.0;
     if (uSplashToCloud > 0.0 && uSplashToCloud < 0.35) {
       compressionGlowBonus = (1.0 - abs(uSplashToCloud - 0.25) / 0.25) * 14.0;
@@ -149,14 +143,12 @@ const vertexShader = `
 
     float calculatedSize = (sceneMultiplier / -mvPosition.z) * (0.8 + (aGlowIntensity * 1.2) + compressionGlowBonus);
     
-    // OVERDRAW CRISIS PROTECTION FIX: Dynamically handles sizing states based on visibility grouping
     float sizeReductionFactor = 1.0;
     if (uSplashToCloud > 0.0 && uSplashToCloud < 0.30) {
       sizeReductionFactor = abs(uSplashToCloud - 0.25) / 0.25;
       sizeReductionFactor = max(sizeReductionFactor, 0.15);
     }
 
-    // Apply scaling multipliers safely
     if (uSplashToCloud > 0.25 && uSplashToCloud < 1.0) {
       float tExplode = (uSplashToCloud - 0.25) / 0.75;
       float pHash = fract(sin(dot(aExplodeDir.xy, vec2(12.9898, 78.233))) * 43758.5453);
@@ -169,8 +161,8 @@ const vertexShader = `
       }
     }
 
-    // Cap performance scaling to prevent filling mobile displays with massive particle squares
-    float maxAllowedSize = (uSplashToCloud > 0.0 && uSplashToCloud < 1.0) ? 45.0 : 300.0;
+    // Dynamic Mobile Aspect protection sizing clamp
+    float maxAllowedSize = (uIsMobile > 0.5) ? 24.0 : ((uSplashToCloud > 0.0 && uSplashToCloud < 1.0) ? 45.0 : 300.0);
 
     gl_PointSize = clamp(calculatedSize * sizeReductionFactor, 0.0, maxAllowedSize) * uGlobalScale;
     gl_Position = projectionMatrix * mvPosition;
@@ -182,6 +174,7 @@ const fragmentShader = `
 
   uniform float uColorPhase;
   uniform float uSplashToCloud;
+  uniform float uIsMobile; // <-- ADD THIS LINE RIGHT HERE
   uniform sampler2D map;
   
   varying vec3 vWorldPos;
@@ -189,14 +182,12 @@ const fragmentShader = `
   varying float vIsDust;
 
   void main() {
-    // High performance native texture sampling - zero branches/discards executed
     vec4 texMask = texture2D(map, gl_PointCoord);
     
     vec3 coolViolet     = vec3(0.35, 0.28, 0.75); 
     vec3 warmTerracotta = vec3(0.88, 0.44, 0.32); 
     vec3 sacredGold     = vec3(1.00, 0.85, 0.55); 
     
-    // Performance Optimization: Replace dynamic if/else branching with hardware mix steps
     float p1 = step(0.1, uColorPhase) * step(uColorPhase, 0.5);
     float p2 = step(0.5, uColorPhase);
     
@@ -212,7 +203,15 @@ const fragmentShader = `
       shineFactor = 0.8;
     }
 
-    float finalAlpha = texMask.a * (0.65 + (vGlow * 0.35)) * mix(1.0, 0.35, vIsDust);
+    // FIX: Compress the sampled alpha values to slice away fuzzy interpolation boundaries
+    float sharpAlphaMask = smoothstep(0.25, 0.75, texMask.a);
+
+    // Softened blending alpha dynamically on mobile screen layers to let individual points breathe
+    float mobileAlphaDampener = (uIsMobile > 0.5) ? 0.32 : 1.0;
+    
+    // Apply the sharpAlphaMask instead of the raw texMask.a
+    float finalAlpha = sharpAlphaMask * (0.65 + (vGlow * 0.35)) * mix(1.0, 0.35, vIsDust) * mobileAlphaDampener;
+    
     gl_FragColor = vec4(radiantColor, finalAlpha);
   }
 `;
@@ -220,7 +219,6 @@ const fragmentShader = `
 // ========================================================
 // 4. SCENE GRAPHS & MATHEMATICAL COMPILATION LOOPS
 // ========================================================
-
 const container = document.getElementById('experience-container');
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1200);
@@ -239,6 +237,53 @@ const explodeDirs = new Float32Array(PARTICLE_COUNT * 3);
 const glowIntensity = new Float32Array(PARTICLE_COUNT);
 const isCosmicDust = new Float32Array(PARTICLE_COUNT);
 
+// Initialize structural noise fields ahead of interaction boundaries
+for (let i = 0; i < PARTICLE_COUNT; i++) {
+  const i3 = i * 3;
+  const isLeftStream = i < (PARTICLE_COUNT * 0.5);
+  
+  let baseScaleX = (Math.random() - 0.5) * 55.0; 
+  posCloud[i3] = baseScaleX + (isLeftStream ? -10.0 : 10.0);
+  
+  let mainWave = Math.sin(posCloud[i3] * 0.07) * 4.0;
+  let chaoticNoiseY = (Math.random() - 0.5) * 6.5 * Math.pow(Math.random(), 1.5);
+  posCloud[i3 + 1] = mainWave + chaoticNoiseY;
+  posCloud[i3 + 2] = -18.0 + (Math.random() - 0.5) * 12.0;
+  
+  if (Math.random() > 0.985) {
+    glowIntensity[i] = 1.0; 
+  } else if (Math.random() < 0.15) {
+    glowIntensity[i] = 0.4;
+  } else {
+    glowIntensity[i] = isLeftStream ? 0.02 : 0.22;
+  }
+
+  const burstVector = new THREE.Vector3(
+    Math.random() - 0.5,
+    Math.random() - 0.5,
+    (Math.random() - 0.5) * 0.4
+  ).normalize();
+  explodeDirs[i3] = burstVector.x;
+  explodeDirs[i3 + 1] = burstVector.y;
+  explodeDirs[i3 + 2] = burstVector.z;
+
+  const galAngle = Math.random() * Math.PI * 2;
+  const galRad = 5.0 + Math.random() * 380.0;
+  const galTwist = 0.040;
+  posGalaxy[i3]     = Math.cos(galAngle + galRad * galTwist) * galRad;
+  posGalaxy[i3 + 1] = (Math.random() - 0.5) * (40.0 - galRad * 0.08); 
+  posGalaxy[i3 + 2] = Math.sin(galAngle + galRad * galTwist) * galRad - 95.0;
+}
+
+geometry.setAttribute('position', new THREE.BufferAttribute(posCloud, 3));
+geometry.setAttribute('aPositionCloud', new THREE.BufferAttribute(posCloud, 3));
+geometry.setAttribute('aPositionPeople', new THREE.BufferAttribute(posPeople, 3));
+geometry.setAttribute('aPositionGalaxy', new THREE.BufferAttribute(posGalaxy, 3));
+geometry.setAttribute('aExplodeDir', new THREE.BufferAttribute(explodeDirs, 3));
+geometry.setAttribute('aGlowIntensity', new THREE.BufferAttribute(glowIntensity, 1));
+geometry.setAttribute('aIsCosmicDust', new THREE.BufferAttribute(isCosmicDust, 1));
+geometry.setAttribute('aPositionSplash', new THREE.BufferAttribute(posSplash, 3));
+
 // ========================================================
 // 5. CRISP TEXT RASTERIZER ENGINE (FOG & HAZINESS REMOVAL)
 // ========================================================
@@ -251,7 +296,6 @@ function generateFontCoordinates(titleText, dateText, totalPoints) {
   
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -280,16 +324,12 @@ function generateFontCoordinates(titleText, dateText, totalPoints) {
   const mappedArray = new Float32Array(totalPoints * 3);
   for (let i = 0; i < totalPoints; i++) {
     const i3 = i * 3;
-    
-    // FOG REMOVAL DETECTOR: 100% of particles are now assigned directly to text glyph paths
     if (validPixels.length > 0) {
-      isCosmicDust[i] = 0.0; // background fog particles completely disabled
+      isCosmicDust[i] = 0.0;
       const targetPixel = validPixels[i % validPixels.length];
-      
-      // CRISP FIX: Removed all Math.random Jitter. Particles map perfectly onto the vector lines.
       mappedArray[i3] = targetPixel.x;
       mappedArray[i3 + 1] = targetPixel.y;
-      mappedArray[i3 + 2] = -13.0; // Completely flat, perfect planar focal alignment
+      mappedArray[i3 + 2] = -13.0; 
     } else {
       mappedArray[i3] = 0.0;
       mappedArray[i3 + 1] = 0.0;
@@ -299,120 +339,9 @@ function generateFontCoordinates(titleText, dateText, totalPoints) {
   return mappedArray;
 }
 
-// Map scene base positions across structural data loops
-for (let i = 0; i < PARTICLE_COUNT; i++) {
-  const i3 = i * 3;
-  const isLeftStream = i < (PARTICLE_COUNT * 0.5);
-  
-  let baseScaleX = (Math.random() - 0.5) * 55.0; 
-  posCloud[i3] = baseScaleX + (isLeftStream ? -10.0 : 10.0);
-  
-  let mainWave = Math.sin(posCloud[i3] * 0.07) * 4.0;
-  let chaoticNoiseY = (Math.random() - 0.5) * 6.5 * Math.pow(Math.random(), 1.5);
-  posCloud[i3 + 1] = mainWave + chaoticNoiseY;
-  posCloud[i3 + 2] = -18.0 + (Math.random() - 0.5) * 12.0;
-  
-  if (Math.random() > 0.985) {
-    glowIntensity[i] = 1.0; 
-  } else if (Math.random() < 0.15) {
-    glowIntensity[i] = 0.4;
-  } else {
-    glowIntensity[i] = isLeftStream ? 0.02 : 0.22;
-  }
-
-  // Generate 3D Normalized Explosion Direction Vectors
-  const burstVector = new THREE.Vector3(
-    Math.random() - 0.5,
-    Math.random() - 0.5,
-    (Math.random() - 0.5) * 0.4
-  ).normalize();
-  explodeDirs[i3] = burstVector.x;
-  explodeDirs[i3 + 1] = burstVector.y;
-  explodeDirs[i3 + 2] = burstVector.z;
-
-  const galAngle = Math.random() * Math.PI * 2;
-  const galRad = 5.0 + Math.random() * 380.0;
-  const galTwist = 0.040;
-  posGalaxy[i3]     = Math.cos(galAngle + galRad * galTwist) * galRad;
-  posGalaxy[i3 + 1] = (Math.random() - 0.5) * (40.0 - galRad * 0.08); 
-  posGalaxy[i3 + 2] = Math.sin(galAngle + galRad * galTwist) * galRad - 95.0;
-}
-
-geometry.setAttribute('position', new THREE.BufferAttribute(posCloud, 3));
-geometry.setAttribute('aPositionCloud', new THREE.BufferAttribute(posCloud, 3));
-geometry.setAttribute('aPositionPeople', new THREE.BufferAttribute(posPeople, 3));
-geometry.setAttribute('aPositionGalaxy', new THREE.BufferAttribute(posGalaxy, 3));
-geometry.setAttribute('aExplodeDir', new THREE.BufferAttribute(explodeDirs, 3));
-geometry.setAttribute('aGlowIntensity', new THREE.BufferAttribute(glowIntensity, 1));
-geometry.setAttribute('aIsCosmicDust', new THREE.BufferAttribute(isCosmicDust, 1));
-geometry.setAttribute('aPositionSplash', new THREE.BufferAttribute(posSplash, 3));
-
 // ========================================================
-// 6. RECURSIVE MESH PARSER FLOW ASSET PIPELINE
+// 6. PIPELINES & INTERPOLATOR UNIFORM CONFIGURATIONS
 // ========================================================
-const gltfLoader = new GLTFLoader();
-
-gltfLoader.load('holding_hands_couple_in_a_casual_walk.glb', 
-  (gltf) => {
-    let modelVertices = [];
-    gltf.scene.traverse((child) => {
-      if (child.isMesh) {
-        child.updateMatrixWorld(true);
-        const positionAttribute = child.geometry.attributes.position;
-        if (positionAttribute) {
-          const localVertex = new THREE.Vector3();
-          for (let i = 0; i < positionAttribute.count; i++) {
-            localVertex.fromBufferAttribute(positionAttribute, i);
-            localVertex.applyMatrix4(child.matrixWorld);
-            modelVertices.push(localVertex.x, localVertex.y, localVertex.z);
-          }
-        }
-      }
-    });
-
-    const totalMeshPoints = modelVertices.length / 3;
-
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-      const i3 = i * 3;
-      
-      if (i < totalMeshPoints) {
-        posPeople[i3]     = modelVertices[i3] * 4.2;        
-        posPeople[i3 + 1] = modelVertices[i3 + 1] * 4.2 - 3.2;  
-        posPeople[i3 + 2] = modelVertices[i3 + 2] * 4.2 - 13.0; 
-        if (posPeople[i3 + 1] > -1.2 && posPeople[i3 + 1] < 1.2) {
-          glowIntensity[i] = glowIntensity[i] > 0.0 ? glowIntensity[i] : 0.95;
-        }
-      } else if (i >= totalMeshPoints && i < PARTICLE_COUNT * 0.70) {
-        const targetSourceIndex = Math.floor(Math.random() * totalMeshPoints) * 3;
-        const scatterRadius = (Math.random() - 0.5) * 1.8;
-        posPeople[i3]     = modelVertices[targetSourceIndex] * 4.2 + scatterRadius * (Math.random() * 1.2);
-        posPeople[i3 + 1] = modelVertices[targetSourceIndex + 1] * 4.2 - 3.2 + scatterRadius * (Math.random() * 1.2);
-        posPeople[i3 + 2] = modelVertices[targetSourceIndex + 2] * 4.2 - 13.0 + scatterRadius * (Math.random() * 1.2);
-        glowIntensity[i]  = Math.random() * 0.5; 
-      } else {
-        const ringAngle = Math.random() * Math.PI * 2;
-        const ringRad = 4.0 + Math.pow(Math.random(), 1.5) * 5.0; 
-        posPeople[i3]     = Math.cos(ringAngle) * ringRad;
-        posPeople[i3 + 1] = (Math.random() - 0.5) * 0.7 + (Math.sin(ringAngle) * 1.5) - 0.5; 
-        posPeople[i3 + 2] = Math.sin(ringAngle) * ringRad - 13.0;
-        glowIntensity[i]  = Math.random() > 0.94 ? 0.85 : 0.25;
-      }
-    }
-    geometry.attributes.aPositionPeople.needsUpdate = true;
-    geometry.attributes.aGlowIntensity.needsUpdate = true;
-  },
-  undefined,
-  (error) => {
-    console.warn("GLTF backup failure pipeline activated:", error);
-    for (let i = 0; i < PARTICLE_COUNT * 3; i++) { posPeople[i] = posCloud[i]; }
-    geometry.attributes.aPositionPeople.needsUpdate = true;
-  }
-);
-
-// ========================================================
-// 7. PIPELINES & INTERPOLATOR UNIFORM CONFIGURATIONS
-// ========================================================
-
 const shaderUniforms = {
   uTransition: { value: 0.0 },
   uGalaxyExpand: { value: 0.0 },
@@ -422,6 +351,7 @@ const shaderUniforms = {
   uSplashDraw: { value: 0.0 },
   uSplashToCloud: { value: 0.0 },
   uGlobalScale: { value: 1.0 },
+  uIsMobile: { value: isMobileDevice ? 1.0 : 0.0 },
   map: { value: createCircleTexture() }
 };
 
@@ -450,9 +380,8 @@ masterTimeline
   .add({ targets: camera.position, z: CONFIG.cameraGalaxyZ, x: 0, duration: 370, easing: 'easeOutExpo' }, 630);
 
 // ========================================================
-// 8. INTERACTION HANDLERS & NAVIGATION SCROLL LOCKS
+// 7. INTERACTION HANDLERS & NAVIGATION SCROLL LOCKS
 // ========================================================
-
 let targetProgress = 0, currentProgress = 0, touchStartY = 0;
 
 window.addEventListener('wheel', (e) => {
@@ -469,7 +398,10 @@ window.addEventListener('touchmove', (e) => {
   if (isSplashActive) return;
   if (!e.touches || !e.touches.length) return;
   const currentY = e.touches[0].clientY;
-  targetProgress = Math.max(0, Math.min(targetProgress + (touchStartY - currentY) * 0.0013, 1));
+  
+  // Height responsive sliding factor adjustments to handle limited viewport ranges
+  const sensoryScale = isMobileDevice ? (2.2 / window.innerHeight) : 0.0013;
+  targetProgress = Math.max(0, Math.min(targetProgress + (touchStartY - currentY) * sensoryScale, 1));
   touchStartY = currentY;
 }, { passive: true });
 
@@ -477,6 +409,9 @@ const letterScenes = document.querySelectorAll('.letter-scene');
 const dots = [document.getElementById('step-01'), document.getElementById('step-02'), document.getElementById('step-03')];
 
 function prepareTextAnimations() {
+  // Mobile architectural check to bypass massive DOM structural fragmentation layout overdraws
+  if (isMobileDevice) return; 
+
   letterScenes.forEach((sceneCard) => {
     if (!sceneCard) return;
     const textElement = sceneCard.querySelector('.story-text');
@@ -490,6 +425,25 @@ prepareTextAnimations();
 let lastActiveIndex = -1;
 
 function triggerWordEntranceAnimation(cardElement) {
+  if (isMobileDevice) {
+    // Perform elegant block translation passes instead of complex word-stagger trees on mobile hardware
+    const textBlock = cardElement.querySelector('.story-text');
+    const titleBlock = cardElement.querySelector('.climax-title');
+    const dividerBlock = cardElement.querySelector('.quran-divider');
+    const verseBlock = cardElement.querySelector('.quran-verse');
+    
+    anime.remove([textBlock, titleBlock, dividerBlock, verseBlock]);
+    anime({
+      targets: [titleBlock, textBlock, dividerBlock, verseBlock].filter(Boolean),
+      opacity: [0, 1],
+      translateY: [15, 0],
+      duration: 800,
+      delay: anime.stagger(120),
+      easing: 'cubicBezier(0.25, 1, 0.5, 1)'
+    });
+    return;
+  }
+
   const words = cardElement.querySelectorAll('.word');
   if (!words.length) return;
   anime.remove(words);
@@ -521,7 +475,7 @@ function updateInterfaceStates(progress) {
 }
 
 // ========================================================
-// 9. ENVELOPE CONTROLLER RUNTIME HOOKS
+// 8. ENVELOPE CONTROLLER RUNTIME HOOKS
 // ========================================================
 let isEnvelopeOpened = false;
 let envelopeAnimationRunning = false;
@@ -572,7 +526,7 @@ function initializeEnvelopeEngine() {
         })
         .add({
           targets: card,
-          bottom: ['5px', '105%'],
+          translateY: ['0px', '-105%'], /* Hardware accelerated GPU compositing translations */
           opacity: [0, 1],
           duration: 500,
           easing: 'easeOutCubic',
@@ -580,7 +534,7 @@ function initializeEnvelopeEngine() {
         }, '-=50')
         .add({
           targets: card,
-          bottom: '0px',
+          translateY: '0px',
           duration: 500,
           easing: 'easeOutBack',
           changeBegin: () => { card.style.zIndex = '10'; }
@@ -606,21 +560,26 @@ function initializeEnvelopeEngine() {
           duration: 400,
           easing: 'linear',
           changeBegin: () => {
-            const activeWords = card.querySelectorAll('.word');
-            if (activeWords.length) anime.set(activeWords, { opacity: 0 });
+            if (!isMobileDevice) {
+              const activeWords = card.querySelectorAll('.word');
+              if (activeWords.length) anime.set(activeWords, { opacity: 0 });
+            } else {
+              const textElements = card.querySelectorAll('.story-text, .climax-title, .quran-verse');
+              anime.set(textElements, { opacity: 0 });
+            }
             if (promptText) promptText.textContent = 'Scroll';
           }
         })
         .add({
           targets: card,
-          bottom: '105%',
+          translateY: '-105%',
           duration: 450,
           easing: 'easeInCubic',
           changeComplete: () => { card.style.zIndex = '2'; }
         })
         .add({
           targets: card,
-          bottom: ['105%', '5px'],
+          translateY: '0px',
           opacity: [1, 0],
           duration: 450,
           easing: 'easeInCubic'
@@ -652,14 +611,24 @@ function initializeEnvelopeEngine() {
 }
 
 // ========================================================
-// 10. TICK RENDERING LOOP & LIFECYCLE MANAGEMENT
+// 9. TICK RENDERING LOOP & LIFECYCLE MANAGEMENT
 // ========================================================
-
 const clock = new THREE.Clock();
-let isPageHidden = false;
+let isPageHidden = false; // <-- This ensures it is defined cleanly once
+let lastRenderTime = 0;
+const fpsThreshold30 = 1 / 30; // Strict 30 FPS thermal/battery throttling delta for phones
 
-function loop() {
+
+function loop(timestamp) {
   if (isPageHidden) return;
+  requestAnimationFrame(loop);
+
+  // Implement deterministic frame-throttling logic over high refresh rate screens
+  if (isMobileDevice) {
+    const delta = (timestamp - lastRenderTime) / 1000;
+    if (delta < fpsThreshold30) return;
+    lastRenderTime = timestamp - (delta % fpsThreshold30);
+  }
   
   const elapsedTime = clock.getElapsedTime();
   currentProgress += (targetProgress - currentProgress) * 0.055;
@@ -681,12 +650,11 @@ function loop() {
   }
   
   renderer.render(scene, camera);
-  requestAnimationFrame(loop);
 }
 
 document.addEventListener('visibilitychange', () => {
   isPageHidden = document.hidden;
-  if (!isPageHidden) { clock.getDelta(); loop(); }
+  if (!isPageHidden) { clock.getDelta(); }
 });
 
 window.addEventListener('resize', () => {
@@ -699,7 +667,6 @@ window.addEventListener('resize', () => {
 document.addEventListener('DOMContentLoaded', () => {
   initializeEnvelopeEngine();
 
-  // Safely await local custom typography layout confirmation before sampling coordinate loops
   document.fonts.ready.then(() => {
     const freshSplashCoords = generateFontCoordinates("Për Onën Time", "08.06.2026", PARTICLE_COUNT);
     geometry.setAttribute('aPositionSplash', new THREE.BufferAttribute(freshSplashCoords, 3));
@@ -707,7 +674,6 @@ document.addEventListener('DOMContentLoaded', () => {
     geometry.attributes.aPositionSplash.needsUpdate = true;
     geometry.attributes.aIsCosmicDust.needsUpdate = true;
 
-    // Cinematic Entrance: Draw in text shapes out of star dust
     anime.timeline()
       .add({
         targets: shaderUniforms.uSplashDraw,
@@ -728,7 +694,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }, '-=800');
   });
 
-  // Handle master explosion timeline transition events on trigger interaction
   const triggerBtn = document.getElementById('splash-trigger');
   if (triggerBtn) {
     triggerBtn.addEventListener('click', () => {
@@ -744,41 +709,105 @@ document.addEventListener('DOMContentLoaded', () => {
         complete: () => { triggerBtn.style.display = 'none'; }
       });
 
-      // Master Sequence: Crunch -> Explode -> Re-align into Cloud stream
+      // Defer heavy asset acquisition pipelines completely behind initial explicit interaction triggers
+      const gltfLoader = new GLTFLoader();
+      gltfLoader.load('/holding_hands_couple_in_a_casual_walk.glb', 
+        (gltf) => {
+          let modelVertices = [];
+          gltf.scene.traverse((child) => {
+            if (child.isMesh) {
+              child.updateMatrixWorld(true);
+              const positionAttribute = child.geometry.attributes.position;
+              if (positionAttribute) {
+                const localVertex = new THREE.Vector3();
+                for (let i = 0; i < positionAttribute.count; i++) {
+                  localVertex.fromBufferAttribute(positionAttribute, i);
+                  localVertex.applyMatrix4(child.matrixWorld);
+                  modelVertices.push(localVertex.x, localVertex.y, localVertex.z);
+                }
+              }
+            }
+          });
+
+          const totalMeshPoints = modelVertices.length / 3;
+
+// Dedicate 75% of your available particle pool directly to forming the characters
+const bodyParticlesTarget = Math.floor(PARTICLE_COUNT * 0.75); 
+
+for (let i = 0; i < PARTICLE_COUNT; i++) {
+  const i3 = i * 3;
+  
+  if (i < bodyParticlesTarget) {
+    // FIX: Calculate a uniform stride to sample from the ENTIRE model array evenly
+    // This guarantees both figures receive equal particle density on any screen size!
+    const samplePercentage = i / bodyParticlesTarget;
+    const sampleIndex = Math.floor(samplePercentage * totalMeshPoints) * 3;
+    
+    posPeople[i3]     = modelVertices[sampleIndex] * 4.2;        
+    posPeople[i3 + 1] = modelVertices[sampleIndex + 1] * 4.2 - 3.2;  
+    posPeople[i3 + 2] = modelVertices[sampleIndex + 2] * 4.2 - 13.0; 
+    
+    // Maintain our sharp mobile glowing core profiles
+    if (posPeople[i3 + 1] > -1.2 && posPeople[i3 + 1] < 1.2) {
+      glowIntensity[i] = isMobileDevice ? 0.38 : 0.95;
+    } else {
+      glowIntensity[i] = 0.15;
+    }
+  } else {
+    // The remaining 25% of particles form the beautiful atmospheric cosmic background ring
+    const ringAngle = Math.random() * Math.PI * 2;
+    const ringRad = 4.0 + Math.pow(Math.random(), 1.5) * 5.0; 
+    
+    posPeople[i3]     = Math.cos(ringAngle) * ringRad;
+    posPeople[i3 + 1] = (Math.random() - 0.5) * 0.7 + (Math.sin(ringAngle) * 1.5) - 0.5; 
+    posPeople[i3 + 2] = Math.sin(ringAngle) * ringRad - 13.0;
+    glowIntensity[i]  = Math.random() > 0.94 ? 0.85 : 0.25;
+  }
+}
+
+// Push updates directly back onto the GPU layers
+geometry.attributes.aPositionPeople.needsUpdate = true;
+geometry.attributes.aGlowIntensity.needsUpdate = true;
+        },
+        undefined,
+        (error) => {
+          console.warn("GLTF fallback triggered:", error);
+          for (let i = 0; i < PARTICLE_COUNT * 3; i++) { posPeople[i] = posCloud[i]; }
+          geometry.attributes.aPositionPeople.needsUpdate = true;
+        }
+      );
+
       anime.timeline()
         .add({
           targets: shaderUniforms.uSplashToCloud,
-          value: 0.25, // Compress tightly to central focal coordinate point
+          value: 0.25, 
           duration: 1500,
           easing: 'easeInQuad'
         })
         .add({
           targets: shaderUniforms.uSplashToCloud,
-          value: 1.0, // Kinetic bloom outward and linear dampening down into Cloud layout
+          value: 1.0, 
           duration: 7500,
           easing: 'easeOutCubic',
           complete: () => {
             isSplashActive = false;
             
-            // Fade main app interface overlays cleanly into view
             const mainUINodes = document.querySelectorAll('.init-hidden');
             mainUINodes.forEach(node => {
               node.style.pointerEvents = 'auto';
               node.style.opacity = '1';
             });
 
-            // Trigger original SVG title drawing timeline smoothly
             try {
               anime.timeline({ autoplay: true })
                 .add({ targets: '#heroTitle', strokeDashoffset: [1600, 0], easing: 'easeOutCubic', duration: 1400 })
                 .add({ targets: '#heroTitle', fillOpacity: [0, 1], easing: 'linear', duration: 450, offset: '+=120' });
-            } catch (err) { console.warn('SVG layout outline timeline bypass:', err); }
+            } catch (err) { console.warn('SVG layout blueprint bypass:', err); }
           }
         });
     });
   }
 
-  // Graphics Quality Resolution Toggling Module
   const qBtn = document.getElementById('quality-toggle');
   if (qBtn) {
     const originalPR = renderer.getPixelRatio();
@@ -800,4 +829,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-loop();
+// Run loop cycle tracking with timestamp variables initialized
+requestAnimationFrame(loop);
+// STRAY EXTRA CLOSING BRACKET REMOVED FROM HERE

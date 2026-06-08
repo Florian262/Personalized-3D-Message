@@ -12,11 +12,8 @@
    ======================================================== */
 @font-face {
   font-family: 'Tropea';
-  src: local('Tropea'),
-       local('Tropea Regular'),
-       local('Tropea-Regular'),
-       url('./tropea/Tropea Regular.otf') format('opentype'),
-       url('./tropea/Tropea Regular.ttf') format('truetype');
+  src: url('/tropea/Tropea Regular.otf') format('opentype'),
+       url('/tropea/Tropea Regular.ttf') format('truetype');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
@@ -111,7 +108,6 @@ html, body {
   z-index: 2;
   animation: breatheAtmosphere 9s infinite ease-in-out;
 }
-
 
 /* ========================================================
    GLOWING INTERACTIVE SYMBOL (SPLASH TRIGGER)
@@ -265,15 +261,23 @@ html, body {
   left: 3%;
   width: 94%;
   height: calc(100% + 80px); 
-  background: linear-gradient(135deg, rgba(20, 12, 8, 0.35) 0%, rgba(5, 3, 2, 0.95) 100%);
+  
+  /* FIX: Changed warm browns to a colorless, icy white-to-dark glass gradient */
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.4) 100%);
+  
   backdrop-filter: blur(30px);
   -webkit-backdrop-filter: blur(30px);
   border-radius: 12px;
   z-index: 2;
   overflow: hidden;
   box-shadow: 0 15px 35px rgba(0,0,0,0.6);
-  border: 1px solid rgba(255, 200, 120, 0.15);
+  
+  /* FIX: Changed gold border to a subtle, translucent white glass edge */
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  
   opacity: 0;
+  transform: translateY(0); 
+  will-change: transform, opacity; 
 }
 
 .letter-content-viewport {
@@ -282,6 +286,9 @@ html, body {
   height: 100%;
   padding: 24px;
   box-sizing: border-box;
+  overflow-y: auto; /* Responsive safety fallback for layout boundary breaches */
+  max-height: 100%;
+  -webkit-overflow-scrolling: touch; /* Fast mobile native touch panning mechanics */
 }
 
 .letter-scene {
@@ -356,6 +363,9 @@ html, body {
 }
 .verse-ref { font-size: 0.75rem; font-style: normal; text-transform: uppercase; color: rgba(224, 122, 95, 0.8); letter-spacing: 1px; display: inline-block; margin-top: 4px; }
 
+/* ========================================================
+   RESPONSIVE DESIGN SYSTEM OVERRIDES (MOBILE PIPELINES)
+   ======================================================== */
 @media (max-width: 480px) {
   .nav-title { font-size: 1.4rem; }
   .timeline-nav { display: none; }
@@ -363,7 +373,22 @@ html, body {
   #quality-toggle { top: 2dvh; right: 3vw; padding: 6px 10px; font-size: 0.8rem; }
   .envelope-container { bottom: 3dvh; }
   .envelope-wrapper.is-open { height: 280px; }
-  .letter-sheet { height: calc(100% + 110px); }
+  ..letter-sheet { 
+    height: calc(100% + 110px); 
+    backdrop-filter: none !important; 
+    -webkit-backdrop-filter: none !important;
+    
+    /* FIX: Changed warm brown to a neutral dark space-black fallback */
+    background: rgba(10, 10, 12, 0.98) !important; 
+    
+    box-shadow: none !important; 
+    
+    /* FIX: Changed gold border to white glass edge on mobile too */
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  }
+  .envelope-front, .envelope-back, .envelope-top-flap {
+    box-shadow: none !important; /* Flatten layout trees to free mobile hardware raster buffers */
+  }
   .letter-sheet .story-text { font-size: 1rem; }
   #splash-trigger svg { width: 52px; height: 52px; }
 }
