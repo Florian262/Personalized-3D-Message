@@ -320,67 +320,110 @@ function updateInterfaceStates(progress) {
 // 7. ENVELOPE CONTROLLER RUNTIME MECHANICAL HOOKS
 // ========================================================
 let isEnvelopeOpened = false;
+let envelopeAnimationRunning = false;
 
 function initializeEnvelopeEngine() {
   const envelope = document.getElementById('interactive-envelope');
   const prompt = document.getElementById('scroll-prompt');
   const flap = document.getElementById('envelope-flap');
   const card = document.getElementById('letter-card');
+  
+  const envelopeBack = envelope?.querySelector('.envelope-back');
+  const envelopeFront = envelope?.querySelector('.envelope-front');
 
-  if (!envelope || !flap || !card) return;
+  if (!envelope || !flap || !card || !envelopeBack || !envelopeFront) return;
+
+  const promptText = prompt?.querySelector('.prompt-text');
 
   envelope.addEventListener('click', () => {
+    if (envelopeAnimationRunning) return;
+    envelopeAnimationRunning = true;
+
     if (!isEnvelopeOpened) {
       isEnvelopeOpened = true;
       envelope.setAttribute('aria-expanded', 'true');
 
-      // 1. Instantly hide the scroll prompt
       if (prompt) {
         anime({
           targets: prompt,
           opacity: 0,
-          translateY: -10,
+          translateY: -15,
           duration: 300,
           easing: 'easeOutQuad',
-          complete: () => prompt.remove()
+          complete: () => {
+            // Pasi fshihet vizualisht, ndryshojmë tekstin në prapaskenë
+            if (promptText) promptText.textContent = 'Kliko këtu';
+          }
         });
       }
 
-      // 2. Trigger Envelope CSS Smooth Scale expansion up to full size
       envelope.classList.add('is-open');
 
-      // 3. Sequential Opening Animations
       const openTimeline = anime.timeline({ easing: 'easeOutCubic' });
       openTimeline
-        // Unfold top flap after the main wrapper starts expanding
         .add({
           targets: flap,
           rotateX: [0, 180],
-          duration: 400,
-          delay: 150,
+          duration: 350,
           changeBegin: () => { flap.style.zIndex = '1'; }
         })
-        // Extract the nested letter up into view cleanly
         .add({
           targets: card,
           bottom: ['5px', '105%'],
-          duration: 600,
+          opacity: [0, 1],
+          duration: 500,
+          easing: 'easeOutCubic',
+          changeBegin: () => { card.style.zIndex = '2'; }
+        }, '-=50')
+        .add({
+          targets: card,
+          bottom: '0px',
+          duration: 500,
           easing: 'easeOutBack',
+          changeBegin: () => { card.style.zIndex = '10'; }
+        })
+        .add({
+          targets: [envelopeBack, envelopeFront, flap],
+          opacity: [1, 0],
+          duration: 400,
+          easing: 'linear',
           complete: () => {
+            envelopeAnimationRunning = false;
             const activeCard = document.querySelector('.letter-scene.active');
             if (activeCard) triggerWordEntranceAnimation(activeCard);
           }
-        }, '-=100');
+        }, '-=150');
 
     } else {
-      // Pack back up and fold smoothly downwards
       const closeTimeline = anime.timeline({ easing: 'easeInCubic' });
       closeTimeline
         .add({
+          targets: [envelopeBack, envelopeFront, flap],
+          opacity: [0, 1],
+          duration: 400,
+          easing: 'linear',
+          changeBegin: () => {
+            const activeWords = card.querySelectorAll('.word');
+            if (activeWords.length) anime.set(activeWords, { opacity: 0 });
+            
+            // Ndryshojmë tekstin përpara se të fillojë shfaqja
+            if (promptText) promptText.textContent = 'Rrëshqitni';
+          }
+        })
+        .add({
+          targets: card,
+          bottom: '105%',
+          duration: 450,
+          easing: 'easeInCubic',
+          changeComplete: () => { card.style.zIndex = '2'; }
+        })
+        .add({
           targets: card,
           bottom: ['105%', '5px'],
-          duration: 400
-        })
+          opacity: [1, 0],
+          duration: 450,
+          easing: 'easeInCubic'
+        }, '-=50')
         .add({
           targets: flap,
           rotateX: [180, 0],
@@ -392,6 +435,18 @@ function initializeEnvelopeEngine() {
         envelope.classList.remove('is-open');
         isEnvelopeOpened = false;
         envelope.setAttribute('aria-expanded', 'false');
+        envelopeAnimationRunning = false;
+        
+        // Kur kthehet në fillim, detyrojmë shfaqjen e tekstit bazë "Hape Letrën"
+        if (promptText) promptText.textContent = 'Hape Letrën';
+        
+        anime({
+          targets: prompt,
+          opacity: 1,
+          translateY: 0,
+          duration: 300,
+          easing: 'easeOutQuad'
+        });
       });
     }
   });

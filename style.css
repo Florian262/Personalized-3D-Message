@@ -7,6 +7,21 @@
  Notes: Add a LICENSE and README.md to the repo before publishing.
 */
 
+/* ========================================================
+   NGARKIMI I FONTIT LOKAL CUSTOM (TROPEA SERIF)
+   ======================================================== */
+@font-face {
+  font-family: 'Tropea';
+  src: local('Tropea'),
+       local('Tropea Regular'),
+       local('Tropea-Regular'),
+       url('./tropea/Tropea Regular.otf') format('opentype'),
+       url('./tropea/Tropea Regular.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
 html, body {
   margin: 0;
   padding: 0;
@@ -15,7 +30,7 @@ html, body {
   overflow: hidden;
   background-color: #030308;
   position: fixed;
-  font-family: 'Inter', sans-serif;
+  font-family: 'Tropea', 'Playfair Display', serif; /* Ndryshuar nga 'Inter' në 'Tropea' */
   -webkit-font-smoothing: antialiased;
 }
 #experience-container {
@@ -37,11 +52,11 @@ html, body {
 }
 .headline-wrap { display: inline-block; pointer-events: auto; }
 .headline-svg { width: min(760px, 86vw); height: auto; display: block; margin: 0 auto 6px auto; }
-#heroTitle { fill-opacity: 0; stroke-dasharray: 1600; stroke-dashoffset: 1600; }
+#heroTitle { fill-opacity: 0; stroke-dasharray: 1600; stroke-dashoffset: 1600; font-family: 'Tropea', serif !important; }
 #quality-toggle { position: absolute; right: 2dvw; top: 3.5dvh; z-index: 20; pointer-events: auto; background: rgba(0,0,0,0.45); color: #fff; border: 1px solid rgba(255,255,255,0.06); padding: 8px 12px; border-radius: 999px; cursor: pointer; font-size: 0.85rem; }
 #quality-toggle[aria-pressed="false"] { box-shadow: 0 4px 18px rgba(0,0,0,0.45); }
 .nav-title {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Tropea', serif;
   color: #ffffff;
   font-size: 1.9rem;
   margin: 0;
@@ -86,7 +101,7 @@ html, body {
 }
 
 /* ========================================================
-   ROYAL ENVELOPE DESIGN & INTERACTION ARCHITECTURE
+   DIZAJNI I ZVERFIZES DHE ARKITEKTURA E INTERAKSIONIT
    ======================================================== */
 .envelope-container {
   position: absolute;
@@ -109,7 +124,9 @@ html, body {
   align-items: center;
   margin-bottom: 12px;
   pointer-events: none;
-  transition: opacity 0.5s ease;
+  opacity: 1 !important; /* Detyron elementin të jetë i dukshëm në fillim */
+  z-index: 110; /* Më i lartë se zarfi dhe letra (që janë 100 dhe 10) */
+  position: relative;
 }
 .prompt-text {
   margin: 0;
@@ -130,7 +147,7 @@ html, body {
   50% { transform: translateY(6px); opacity: 1; }
 }
 
-/* Base Resting State (Slightly larger than icon size) */
+/* Gjendja e Qetësisë Bazë */
 .envelope-wrapper {
   position: relative;
   width: 120px;
@@ -146,7 +163,7 @@ html, body {
   transform: scale(1.05);
 }
 
-/* Full Size Active Reading State */
+/* Gjendja e Hapur e Leximit Aktiv */
 .envelope-wrapper.is-open {
   width: 100%;
   height: 240px;
@@ -188,13 +205,13 @@ html, body {
   transform: rotateX(0deg);
 }
 
-/* Letter Sheet Architecture */
+/* Arkitektura e Letrës Brendshme - Hapësirë e Zgjeruar për Tekstin */
 .letter-sheet {
   position: absolute;
   bottom: 5px;
   left: 3%;
   width: 94%;
-  height: 90%; 
+  height: calc(100% + 80px); 
   background: linear-gradient(135deg, rgba(20, 12, 8, 0.35) 0%, rgba(5, 3, 2, 0.95) 100%);
   backdrop-filter: blur(30px);
   -webkit-backdrop-filter: blur(30px);
@@ -204,13 +221,6 @@ html, body {
   box-shadow: 0 15px 35px rgba(0,0,0,0.6);
   border: 1px solid rgba(255, 200, 120, 0.15);
   opacity: 0;
-  transform: translateY(0);
-  transition: opacity 0.3s ease;
-}
-
-/* Visible outside the envelope boundaries only when extracted */
-.envelope-wrapper.is-open .letter-sheet {
-  opacity: 1;
 }
 
 .letter-content-viewport {
@@ -240,8 +250,8 @@ html, body {
 }
 
 .letter-sheet .story-text {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: 1.05rem;
+  font-family: 'Tropea', Georgia, serif;
+  font-size: 1.15rem; 
   line-height: 1.6;
   color: #fff4eb;
   text-shadow: 0 2px 12px rgba(0,0,0,0.5);
@@ -249,9 +259,9 @@ html, body {
 }
 
 .letter-sheet .story-text::first-letter {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Tropea', serif;
   float: left;
-  font-size: 2.3rem;
+  font-size: 2.5rem;
   line-height: 1;
   margin-right: 8px;
   color: #ffd9b3;
@@ -267,8 +277,8 @@ html, body {
 }
 
 .letter-sheet .climax-title {
-  font-family: 'Playfair Display', serif;
-  font-size: 1.5rem;
+  font-family: 'Tropea', serif;
+  font-size: 1.65rem;
   margin: 0 0 6px 0;
   font-weight: 500;
   background: linear-gradient(90deg,#ffe5cc,#ffd89b,#fff7e6);
@@ -285,7 +295,7 @@ html, body {
 
 .quran-divider { width: 100%; height: 1px; background: linear-gradient(90deg, transparent, rgba(224, 122, 95, 0.4), transparent); margin: 12px 0; }
 .quran-verse {
-  font-size: 0.88rem; 
+  font-size: 0.9rem; 
   font-style: italic;
   color: #ffe5cc;
   line-height: 1.5;
@@ -300,7 +310,8 @@ html, body {
   #quality-toggle { top: 2dvh; right: 3vw; padding: 6px 10px; font-size: 0.8rem; }
   .envelope-container { bottom: 3dvh; }
   .envelope-wrapper.is-open { height: 280px; }
-  .letter-sheet .story-text { font-size: 0.95rem; }
+  .letter-sheet { height: calc(100% + 110px); }
+  .letter-sheet .story-text { font-size: 1rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
