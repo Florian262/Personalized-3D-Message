@@ -1,0 +1,308 @@
+/*
+ Project: For you
+ File: style.css
+ Description: Main stylesheet for the "For you" project (hero, envelope interaction,
+              typography and responsive rules).
+ Author: <your name> — update before push
+ Notes: Add a LICENSE and README.md to the repo before publishing.
+*/
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: #030308;
+  position: fixed;
+  font-family: 'Inter', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+#experience-container {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  touch-action: none;
+}
+.main-header {
+  position: absolute;
+  top: 5dvh;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  z-index: 10;
+  width: 90%;
+  pointer-events: none;
+}
+.headline-wrap { display: inline-block; pointer-events: auto; }
+.headline-svg { width: min(760px, 86vw); height: auto; display: block; margin: 0 auto 6px auto; }
+#heroTitle { fill-opacity: 0; stroke-dasharray: 1600; stroke-dashoffset: 1600; }
+#quality-toggle { position: absolute; right: 2dvw; top: 3.5dvh; z-index: 20; pointer-events: auto; background: rgba(0,0,0,0.45); color: #fff; border: 1px solid rgba(255,255,255,0.06); padding: 8px 12px; border-radius: 999px; cursor: pointer; font-size: 0.85rem; }
+#quality-toggle[aria-pressed="false"] { box-shadow: 0 4px 18px rgba(0,0,0,0.45); }
+.nav-title {
+  font-family: 'Playfair Display', serif;
+  color: #ffffff;
+  font-size: 1.9rem;
+  margin: 0;
+  letter-spacing: 1px;
+}
+.nav-subtitle {
+  color: rgba(255, 245, 230, 0.72);
+  font-size: 0.95rem;
+  margin: 5px 0 0 0;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+.timeline-nav {
+  position: absolute;
+  right: 4dvw;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  z-index: 10;
+  pointer-events: none;
+}
+.nav-dot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  opacity: 0.3;
+  transition: opacity 0.4s ease;
+}
+.nav-dot span { font-size: 0.75rem; font-weight: 600; color: #ffffff; }
+.nav-dot p { font-size: 0.75rem; color: #ffffff; margin: 0; display: none; }
+.nav-dot.active { opacity: 1; }
+.nav-dot.active p { display: block; }
+.vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, transparent 20%, rgba(0, 0, 0, 0.9) 100%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* ========================================================
+   ROYAL ENVELOPE DESIGN & INTERACTION ARCHITECTURE
+   ======================================================== */
+.envelope-container {
+  position: absolute;
+  bottom: 6dvh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 540px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 20px;
+  box-sizing: border-box;
+}
+
+.scroll-prompt-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 12px;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+.prompt-text {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #ffd89b;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+}
+.prompt-arrow {
+  width: 28px;
+  height: 28px;
+  fill: #ffd89b;
+  animation: bounceArrow 2s infinite ease-in-out;
+}
+@keyframes bounceArrow {
+  0%, 100% { transform: translateY(0); opacity: 0.4; }
+  50% { transform: translateY(6px); opacity: 1; }
+}
+
+/* Base Resting State (Slightly larger than icon size) */
+.envelope-wrapper {
+  position: relative;
+  width: 120px;
+  height: 75px;
+  cursor: pointer;
+  perspective: 1000px;
+  transition: width 0.6s cubic-bezier(0.25, 1, 0.5, 1), 
+              height 0.6s cubic-bezier(0.25, 1, 0.5, 1),
+              transform 0.3s ease;
+}
+
+.envelope-wrapper:hover:not(.is-open) {
+  transform: scale(1.05);
+}
+
+/* Full Size Active Reading State */
+.envelope-wrapper.is-open {
+  width: 100%;
+  height: 240px;
+  cursor: default;
+}
+
+.envelope-back {
+  position: absolute;
+  inset: 0;
+  background: #4a2116; 
+  border-radius: 6px;
+  box-shadow: inset 0 10px 30px rgba(0,0,0,0.7);
+  z-index: 1;
+}
+
+.envelope-front {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, #703222 0%, #542419 100%);
+  border-radius: 6px;
+  z-index: 3; 
+  border: 1px solid rgba(255, 200, 120, 0.08);
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.5);
+  clip-path: polygon(0 0, 0% 100%, 100% 100%, 100% 0, 50% 55%);
+}
+
+.envelope-top-flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 55%;
+  background: linear-gradient(180deg, #853c29 0%, #703222 100%);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: top center;
+  z-index: 4; 
+  border-radius: 6px 6px 0 0;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+  transform: rotateX(0deg);
+}
+
+/* Letter Sheet Architecture */
+.letter-sheet {
+  position: absolute;
+  bottom: 5px;
+  left: 3%;
+  width: 94%;
+  height: 90%; 
+  background: linear-gradient(135deg, rgba(20, 12, 8, 0.35) 0%, rgba(5, 3, 2, 0.95) 100%);
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
+  border-radius: 12px;
+  z-index: 2;
+  overflow: hidden;
+  box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+  border: 1px solid rgba(255, 200, 120, 0.15);
+  opacity: 0;
+  transform: translateY(0);
+  transition: opacity 0.3s ease;
+}
+
+/* Visible outside the envelope boundaries only when extracted */
+.envelope-wrapper.is-open .letter-sheet {
+  opacity: 1;
+}
+
+.letter-content-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.letter-scene {
+  position: absolute;
+  inset: 0;
+  padding: 24px;
+  opacity: 0;
+  transform: scale(0.96);
+  pointer-events: none;
+  transition: opacity 0.4s ease, transform 0.4s ease;
+  display: flex;
+  align-items: center;
+}
+
+.letter-scene.active {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+.letter-sheet .story-text {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: #fff4eb;
+  text-shadow: 0 2px 12px rgba(0,0,0,0.5);
+  margin: 0;
+}
+
+.letter-sheet .story-text::first-letter {
+  font-family: 'Playfair Display', serif;
+  float: left;
+  font-size: 2.3rem;
+  line-height: 1;
+  margin-right: 8px;
+  color: #ffd9b3;
+  font-weight: 600;
+}
+
+.story-text .word {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(15px);
+  margin-right: 0.25em;
+  will-change: transform, opacity;
+}
+
+.letter-sheet .climax-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.5rem;
+  margin: 0 0 6px 0;
+  font-weight: 500;
+  background: linear-gradient(90deg,#ffe5cc,#ffd89b,#fff7e6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.climax-scene {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.quran-divider { width: 100%; height: 1px; background: linear-gradient(90deg, transparent, rgba(224, 122, 95, 0.4), transparent); margin: 12px 0; }
+.quran-verse {
+  font-size: 0.88rem; 
+  font-style: italic;
+  color: #ffe5cc;
+  line-height: 1.5;
+  margin: 0;
+}
+.verse-ref { font-size: 0.75rem; font-style: normal; text-transform: uppercase; color: rgba(224, 122, 95, 0.8); letter-spacing: 1px; display: inline-block; margin-top: 4px; }
+
+@media (max-width: 480px) {
+  .nav-title { font-size: 1.4rem; }
+  .timeline-nav { display: none; }
+  .headline-svg { width: min(420px, 92vw); }
+  #quality-toggle { top: 2dvh; right: 3vw; padding: 6px 10px; font-size: 0.8rem; }
+  .envelope-container { bottom: 3dvh; }
+  .envelope-wrapper.is-open { height: 280px; }
+  .letter-sheet .story-text { font-size: 0.95rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #heroTitle { transition: none !important; stroke-dashoffset: 0 !important; fill-opacity: 1 !important; }
+}
