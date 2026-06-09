@@ -33,7 +33,7 @@ html, body {
 
 #experience-container {
   position: relative;
-  width: 100vw;
+  width: 100%;
   height: 100dvh;
   overflow: hidden;
   touch-action: none;
@@ -114,15 +114,22 @@ html, body {
    ======================================================== */
 #splash-trigger {
   position: absolute;
-  bottom: 12dvh;
+  top: 65%;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%); 
   z-index: 1000;
   background: transparent;
   border: none;
+  
+ 
+  padding: 0; 
+  width: 64px; 
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   outline: none;
-  display: none;
   opacity: 0;
   transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
 }
@@ -136,7 +143,7 @@ html, body {
 }
 
 #splash-trigger:hover {
-  transform: translateX(-50%) scale(1.12);
+  transform: translate(-50%, -50%) scale(1.12);
 }
 
 @keyframes pulseTrigger {
@@ -216,7 +223,7 @@ html, body {
 
 .envelope-wrapper.is-open {
   width: 100%;
-  height: 240px;
+  height: 120px;
   cursor: default;
 }
 
@@ -286,21 +293,27 @@ html, body {
   height: 100%;
   padding: 24px;
   box-sizing: border-box;
-  overflow-y: auto; /* Responsive safety fallback for layout boundary breaches */
+  overflow-y: auto; /* Enables native scrollbar tracks */
+  overflow-x: hidden;
   max-height: 100%;
-  -webkit-overflow-scrolling: touch; /* Fast mobile native touch panning mechanics */
+  -webkit-overflow-scrolling: touch; /* Butter-smooth scrolling momentum for iOS */
 }
 
 .letter-scene {
-  position: absolute;
+  position: absolute; /* Stacked right on top of each other */
   inset: 0;
-  padding: 24px;
+  padding: 18px;
   opacity: 0;
-  transform: scale(0.96);
+  transform: scale(0.95);
   pointer-events: none;
   transition: opacity 0.4s ease, transform 0.4s ease;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  overflow-y: auto; /* Allows separate letter columns to scroll independently if needed */
+  box-sizing: border-box;
+  -webkit-overflow-scrolling: touch;
 }
 
 .letter-scene.active {
@@ -350,7 +363,7 @@ html, body {
 .climax-scene {
   flex-direction: column;
   align-items: flex-start;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 .quran-divider { width: 100%; height: 1px; background: linear-gradient(90deg, transparent, rgba(224, 122, 95, 0.4), transparent); margin: 12px 0; }
@@ -367,30 +380,96 @@ html, body {
    RESPONSIVE DESIGN SYSTEM OVERRIDES (MOBILE PIPELINES)
    ======================================================== */
 @media (max-width: 480px) {
-  .nav-title { font-size: 1.4rem; }
-  .timeline-nav { display: none; }
-  .headline-svg { width: min(420px, 92vw); }
-  #quality-toggle { top: 2dvh; right: 3vw; padding: 6px 10px; font-size: 0.8rem; }
-  .envelope-container { bottom: 3dvh; }
-  .envelope-wrapper.is-open { height: 280px; }
-  ..letter-sheet { 
-    height: calc(100% + 110px); 
-    backdrop-filter: none !important; 
-    -webkit-backdrop-filter: none !important;
-    
-    /* FIX: Changed warm brown to a neutral dark space-black fallback */
-    background: rgba(10, 10, 12, 0.98) !important; 
-    
-    box-shadow: none !important; 
-    
-    /* FIX: Changed gold border to white glass edge on mobile too */
-    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  /* --- Global Mobile Typography & Interface Scales --- */
+  .nav-title { 
+    font-size: 1.4rem; 
   }
+  
+  .timeline-nav { 
+    display: none; 
+  }
+  
+  .headline-svg { 
+    width: min(420px, 92vw); 
+  }
+  
+  .main-header {
+    top: calc(5dvh + env(safe-area-inset-top)); /* Keeps headers safe below the Dynamic Island */
+  }
+  
+  #quality-toggle { 
+    top: calc(2dvh + env(safe-area-inset-top)); 
+    right: 3vw; 
+    padding: 6px 10px; 
+    font-size: 0.8rem; 
+  }
+  
+  #splash-trigger {
+  position: absolute;
+  top: 62%; /* 🌟 Changed from bottom: 12dvh to sit beautifully under the text */
+  left: 50%;
+  transform: translate(-50%, -50%); /* 🌟 Keeps it perfectly centered on both axes */
+  z-index: 1000;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  outline: none;
+  display: none;
+  opacity: 0;
+  transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+  /* --- Compact Envelope Configuration & iOS Safe Areas --- */
+  .envelope-container { 
+    bottom: calc(4dvh + env(safe-area-inset-bottom)); /* Lifts layout past physical Home swipe bar */
+    padding: 0 24px; 
+    width: 100%;
+    max-width: 393px; /* Locked to the iPhone 16 viewport layout boundary */
+    box-sizing: border-box;
+  }
+  
+  .envelope-wrapper.is-open { 
+    height: 160px; /* Halved from original 320px mobile layout block */
+  }
+  
   .envelope-front, .envelope-back, .envelope-top-flap {
-    box-shadow: none !important; /* Flatten layout trees to free mobile hardware raster buffers */
+    box-shadow: none !important; /* Disables shadow filters to optimize phone memory limits */
   }
-  .letter-sheet .story-text { font-size: 1rem; }
-  #splash-trigger svg { width: 52px; height: 52px; }
+
+  /* --- Premium Translucent Blur Sheet --- */
+  .letter-sheet { 
+    height: calc(100% + 80px); 
+    backdrop-filter: blur(25px) !important; 
+    -webkit-backdrop-filter: blur(25px) !important;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.09) 0%, rgba(5, 5, 8, 0.65) 100%) !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5) !important; 
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  }
+  
+  .letter-content-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  box-sizing: border-box;
+  overflow: hidden; /* Clears giant native scrollbar artifacts */
+}
+
+  /* --- Mobile Micro-Typography Details --- */
+  .letter-sheet .story-text { 
+    font-size: 0.98rem; 
+    line-height: 1.55; 
+  }
+  
+  .letter-sheet .climax-title {
+    font-size: 1.35rem;
+    margin-bottom: 4px;
+  }
+  
+  .quran-verse {
+    font-size: 0.82rem;
+    line-height: 1.45;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

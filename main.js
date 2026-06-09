@@ -7,7 +7,7 @@ import anime from 'animejs';
 // ========================================================
 const CONFIG = {
   baseParticleCount: 140000,
-  mobileParticleCount: 50000,
+  mobileParticleCount: 95000,
   cameraCoupleZ: 0.8,
   cameraGalaxyZ: 240.0,
   galaxyCenterZ: -95.0,
@@ -207,7 +207,7 @@ const fragmentShader = `
     float sharpAlphaMask = smoothstep(0.25, 0.75, texMask.a);
 
     // Softened blending alpha dynamically on mobile screen layers to let individual points breathe
-    float mobileAlphaDampener = (uIsMobile > 0.5) ? 0.32 : 1.0;
+    float mobileAlphaDampener = (uIsMobile > 0.5) ? 0.50 : 1.0;
     
     // Apply the sharpAlphaMask instead of the raw texMask.a
     float finalAlpha = sharpAlphaMask * (0.65 + (vGlow * 0.35)) * mix(1.0, 0.35, vIsDust) * mobileAlphaDampener;
@@ -301,7 +301,7 @@ function generateFontCoordinates(titleText, dateText, totalPoints) {
   ctx.textBaseline = 'middle';
   
   ctx.font = '600 56px Tropea, serif';
-  ctx.fillText(titleText, canvas.width / 2, canvas.height / 2 - 35);
+  ctx.fillText(titleText, canvas.width / 2, canvas.height / 2 - 20);
   
   ctx.font = '600 36px Tropea, serif'; 
   ctx.fillText(dateText, canvas.width / 2, canvas.height / 2 + 45);
@@ -384,6 +384,7 @@ masterTimeline
 // ========================================================
 let targetProgress = 0, currentProgress = 0, touchStartY = 0;
 
+// FACT: Removing the 'isEnvelopeOpened' restriction lets scrolling outside work perfectly anytime
 window.addEventListener('wheel', (e) => {
   if (isSplashActive) return; 
   targetProgress = Math.max(0, Math.min(targetProgress + e.deltaY * 0.00065, 1));
@@ -399,22 +400,15 @@ window.addEventListener('touchmove', (e) => {
   if (!e.touches || !e.touches.length) return;
   const currentY = e.touches[0].clientY;
   
-  // Height responsive sliding factor adjustments to handle limited viewport ranges
-  const sensoryScale = isMobileDevice ? (2.2 / window.innerHeight) : 0.0013;
+  const sensoryScale = isMobileDevice ? (1.5 / window.innerHeight) : 0.0013;
   targetProgress = Math.max(0, Math.min(targetProgress + (touchStartY - currentY) * sensoryScale, 1));
   touchStartY = currentY;
 }, { passive: true });
 
-const letterScenes = document.querySelectorAll('.letter-scene');
-const dots = [document.getElementById('step-01'), document.getElementById('step-02'), document.getElementById('step-03')];
-
 function prepareTextAnimations() {
-  // Mobile architectural check to bypass massive DOM structural fragmentation layout overdraws
   if (isMobileDevice) return; 
-
-  letterScenes.forEach((sceneCard) => {
-    if (!sceneCard) return;
-    const textElement = sceneCard.querySelector('.story-text');
+  const textElements = document.querySelectorAll('.letter-sheet .story-text');
+  textElements.forEach((textElement) => {
     if (!textElement) return;
     const words = textElement.innerText.split(' ');
     textElement.innerHTML = words.map(w => `<span class='word'>${w}</span>`).join(' ');
@@ -422,38 +416,34 @@ function prepareTextAnimations() {
 }
 prepareTextAnimations();
 
-let lastActiveIndex = -1;
-
-function triggerWordEntranceAnimation(cardElement) {
+// Animates text panels on demand when their specific phase activates
+function triggerUnifiedTextEntrance(activeScene) {
+  if (!activeScene) return;
+  
   if (isMobileDevice) {
-    // Perform elegant block translation passes instead of complex word-stagger trees on mobile hardware
-    const textBlock = cardElement.querySelector('.story-text');
-    const titleBlock = cardElement.querySelector('.climax-title');
-    const dividerBlock = cardElement.querySelector('.quran-divider');
-    const verseBlock = cardElement.querySelector('.quran-verse');
-    
-    anime.remove([textBlock, titleBlock, dividerBlock, verseBlock]);
+    const textBlocks = activeScene.querySelectorAll('.story-text, .climax-title, .quran-divider, .quran-verse');
+    anime.remove(Array.from(textBlocks));
     anime({
-      targets: [titleBlock, textBlock, dividerBlock, verseBlock].filter(Boolean),
+      targets: Array.from(textBlocks),
       opacity: [0, 1],
       translateY: [15, 0],
-      duration: 800,
-      delay: anime.stagger(120),
+      duration: 600,
+      delay: anime.stagger(50),
       easing: 'cubicBezier(0.25, 1, 0.5, 1)'
     });
     return;
   }
 
-  const words = cardElement.querySelectorAll('.word');
+  const words = activeScene.querySelectorAll('.word');
   if (!words.length) return;
-  anime.remove(words);
-  anime.set(words, { translateY: 15, opacity: 0 });
+  anime.remove(Array.from(words));
+  anime.set(Array.from(words), { translateY: 15, opacity: 0 });
   anime({
-    targets: words,
+    targets: Array.from(words),
     opacity: [0, 1],
     translateY: [15, 0],
-    duration: 1000,
-    delay: anime.stagger(40),
+    duration: 600,
+    delay: anime.stagger(10),
     easing: 'cubicBezier(0.25, 1, 0.5, 1)'
   });
 }
@@ -461,17 +451,26 @@ function triggerWordEntranceAnimation(cardElement) {
 function updateInterfaceStates(progress) {
   let activeIndex = progress >= 0.32 && progress < 0.66 ? 1 : (progress >= 0.66 ? 2 : 0);
   
-  if (activeIndex !== lastActiveIndex) {
-    lastActiveIndex = activeIndex;
-    letterScenes.forEach((sceneCard, idx) => { 
-      if (sceneCard) {
-        const isCurrent = idx === activeIndex;
-        sceneCard.classList.toggle('active', isCurrent); 
-        if (isCurrent && isEnvelopeOpened) triggerWordEntranceAnimation(sceneCard);
+  const dots = document.querySelectorAll('.nav-dot');
+  dots.forEach((dot, idx) => { if(dot) dot.classList.toggle('active', idx === activeIndex); });
+
+  // FACT: Switches the active letter scene instantly based on Three.js progress stages
+  const scenes = document.querySelectorAll('.letter-scene');
+  scenes.forEach((scene, idx) => {
+    if (scene) {
+      const wasActive = scene.classList.contains('active');
+      const shouldBeActive = idx === activeIndex;
+      
+      if (shouldBeActive && !wasActive) {
+        scene.classList.add('active');
+        if (isEnvelopeOpened) {
+          triggerUnifiedTextEntrance(scene); // Staggers words for the incoming card scene
+        }
+      } else if (!shouldBeActive && wasActive) {
+        scene.classList.remove('active');
       }
-    });
-    dots.forEach((dot, idx) => { if(dot) dot.classList.toggle('active', idx === activeIndex); });
-  }
+    }
+  });
 }
 
 // ========================================================
@@ -485,19 +484,20 @@ function initializeEnvelopeEngine() {
   const prompt = document.getElementById('scroll-prompt');
   const flap = document.getElementById('envelope-flap');
   const card = document.getElementById('letter-card');
+  const letterViewport = card?.querySelector('.letter-content-viewport');
   
   const envelopeBack = envelope?.querySelector('.envelope-back');
   const envelopeFront = envelope?.querySelector('.envelope-front');
 
-  if (!envelope || !flap || !card || !envelopeBack || !envelopeFront) return;
+  if (!envelope || !flap || !card || !envelopeBack || !envelopeFront || !letterViewport) return;
 
-  const promptText = prompt?.querySelector('.prompt-text');
-
-  envelope.addEventListener('click', () => {
+  // Track 1: Click to Open (Only works when envelope is completely closed)
+  envelope.addEventListener('click', (e) => {
     if (envelopeAnimationRunning || isSplashActive) return;
-    envelopeAnimationRunning = true;
-
+    
     if (!isEnvelopeOpened) {
+      e.stopPropagation(); 
+      envelopeAnimationRunning = true;
       isEnvelopeOpened = true;
       envelope.setAttribute('aria-expanded', 'true');
 
@@ -508,9 +508,7 @@ function initializeEnvelopeEngine() {
           translateY: -15,
           duration: 300,
           easing: 'easeOutQuad',
-          complete: () => {
-            if (promptText) promptText.textContent = 'Click Here';
-          }
+          complete: () => { prompt.style.display = 'none'; } // Drops prompt instantly
         });
       }
 
@@ -526,7 +524,7 @@ function initializeEnvelopeEngine() {
         })
         .add({
           targets: card,
-          translateY: ['0px', '-105%'], /* Hardware accelerated GPU compositing translations */
+          translateY: ['0px', '-105%'], 
           opacity: [0, 1],
           duration: 500,
           easing: 'easeOutCubic',
@@ -546,12 +544,20 @@ function initializeEnvelopeEngine() {
           easing: 'linear',
           complete: () => {
             envelopeAnimationRunning = false;
-            const activeCard = document.querySelector('.letter-scene.active');
-            if (activeCard) triggerWordEntranceAnimation(activeCard);
+            const currentActiveScene = document.querySelector('.letter-scene.active');
+            if (currentActiveScene) triggerUnifiedTextEntrance(currentActiveScene);
           }
         }, '-=150');
+    }
+  });
 
-    } else {
+  // Track 2: Global Document Click (Closes envelope ONLY when clicking outside)
+  document.addEventListener('click', (e) => {
+    if (!isEnvelopeOpened || envelopeAnimationRunning || isSplashActive) return;
+
+    if (!envelope.contains(e.target)) {
+      envelopeAnimationRunning = true;
+
       const closeTimeline = anime.timeline({ easing: 'easeInCubic' });
       closeTimeline
         .add({
@@ -560,14 +566,8 @@ function initializeEnvelopeEngine() {
           duration: 400,
           easing: 'linear',
           changeBegin: () => {
-            if (!isMobileDevice) {
-              const activeWords = card.querySelectorAll('.word');
-              if (activeWords.length) anime.set(activeWords, { opacity: 0 });
-            } else {
-              const textElements = card.querySelectorAll('.story-text, .climax-title, .quran-verse');
-              anime.set(textElements, { opacity: 0 });
-            }
-            if (promptText) promptText.textContent = 'Scroll';
+            const clearTargets = card.querySelectorAll('.story-text, .climax-title, .quran-verse, .word');
+            anime.set(Array.from(clearTargets), { opacity: 0 });
           }
         })
         .add({
@@ -596,15 +596,19 @@ function initializeEnvelopeEngine() {
         isEnvelopeOpened = false;
         envelope.setAttribute('aria-expanded', 'false');
         envelopeAnimationRunning = false;
-        if (promptText) promptText.textContent = 'Open the Letter';
         
-        anime({
-          targets: prompt,
-          opacity: 1,
-          translateY: 0,
-          duration: 300,
-          easing: 'easeOutQuad'
-        });
+        // Progress tracking remains preserved here so the background stays put!
+        
+        if (prompt) {
+          prompt.style.display = 'flex';
+          anime({
+            targets: prompt,
+            opacity: 1,
+            translateY: 0,
+            duration: 300,
+            easing: 'easeOutQuad'
+          });
+        }
       });
     }
   });
@@ -625,9 +629,10 @@ function loop(timestamp) {
 
   // Implement deterministic frame-throttling logic over high refresh rate screens
   if (isMobileDevice) {
-    const delta = (timestamp - lastRenderTime) / 1000;
-    if (delta < fpsThreshold30) return;
-    lastRenderTime = timestamp - (delta % fpsThreshold30);
+  const delta = (timestamp - lastRenderTime) / 1000;
+  // Target 60 FPS (1/60 ~ 0.0166) instead of 30 FPS
+  if (delta < 0.0166) return;
+  lastRenderTime = timestamp - (delta % 0.0166);
   }
   
   const elapsedTime = clock.getElapsedTime();
@@ -674,24 +679,24 @@ document.addEventListener('DOMContentLoaded', () => {
     geometry.attributes.aPositionSplash.needsUpdate = true;
     geometry.attributes.aIsCosmicDust.needsUpdate = true;
 
-    anime.timeline()
-      .add({
-        targets: shaderUniforms.uSplashDraw,
-        value: 1.0,
-        duration: 2800,
-        easing: 'easeOutCubic'
-      })
-      .add({
-        targets: '#splash-trigger',
-        opacity: [0, 1],
-        scale: [0.4, 1],
-        duration: 700,
-        easing: 'easeOutBack',
-        begin: () => {
-          const btn = document.getElementById('splash-trigger');
-          if (btn) btn.style.display = 'block';
-        }
-      }, '-=800');
+      anime.timeline()
+        .add({
+          targets: shaderUniforms.uSplashDraw,
+          value: 1.0,
+          duration: 2800,
+          easing: 'easeOutCubic'
+        })
+        .add({
+          targets: '#splash-trigger',
+          opacity: [0, 1],
+          scale: [0.4, 1],
+          duration: 700,
+          easing: 'easeOutBack',
+          begin: () => {
+            const btn = document.getElementById('splash-trigger');
+            if (btn) btn.style.display = 'flex'; /* 🌟 Changed from 'block' to 'flex' */
+          }
+        }, '-=800');
   });
 
   const triggerBtn = document.getElementById('splash-trigger');
@@ -832,3 +837,10 @@ geometry.attributes.aGlowIntensity.needsUpdate = true;
 // Run loop cycle tracking with timestamp variables initialized
 requestAnimationFrame(loop);
 // STRAY EXTRA CLOSING BRACKET REMOVED FROM HERE
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(reg => console.log('Service Worker registered successfully.'))
+      .catch(err => console.error('Service Worker registration failed:', err));
+  });
+}
