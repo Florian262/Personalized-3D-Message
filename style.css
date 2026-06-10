@@ -61,6 +61,9 @@ html, body {
 #heroTitle { fill-opacity: 0; stroke-dasharray: 1600; stroke-dashoffset: 1600; font-family: 'Tropea', serif !important; }
 #quality-toggle { position: absolute; right: 2dvw; top: 3.5dvh; z-index: 20; pointer-events: auto; background: rgba(0,0,0,0.45); color: #fff; border: 1px solid rgba(255,255,255,0.06); padding: 8px 12px; border-radius: 999px; cursor: pointer; font-size: 0.85rem; }
 #quality-toggle[aria-pressed="false"] { box-shadow: 0 4px 18px rgba(0,0,0,0.45); }
+#audio-toggle { position: absolute; right: calc(2dvw + 85px); top: 3.5dvh; z-index: 20; pointer-events: auto; background: rgba(0,0,0,0.45); color: #fff; border: 1px solid rgba(255,255,255,0.06); padding: 8px; border-radius: 999px; cursor: pointer; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; box-sizing: border-box; transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.3s ease; }
+#audio-toggle:hover { transform: scale(1.08); background-color: rgba(255,255,255,0.08); }
+#audio-toggle svg { width: 20px; height: 20px; color: #ffd89b; filter: drop-shadow(0 0 4px rgba(255, 216, 155, 0.3)); }
 
 .nav-title {
   font-family: 'Tropea', serif;
@@ -114,9 +117,8 @@ html, body {
    ======================================================== */
 #splash-trigger {
   position: absolute;
-  top: 65%;
-  left: 50%;
-  transform: translate(-50%, -50%); 
+  top: calc(65% - 32px);
+  left: calc(50% - 32px);
   z-index: 1000;
   background: transparent;
   border: none;
@@ -143,7 +145,69 @@ html, body {
 }
 
 #splash-trigger:hover {
-  transform: translate(-50%, -50%) scale(1.12);
+  transform: scale(1.12);
+}
+
+#advice-trigger {
+  position: absolute;
+  top: calc(65% - 32px);
+  left: calc(50% - 32px);
+  z-index: 1000;
+  background: transparent;
+  border: none;
+  padding: 0; 
+  width: 64px; 
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  outline: none;
+  opacity: 0;
+  transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+#advice-trigger svg {
+  width: 64px;
+  height: 64px;
+  color: #ffd89b;
+  filter: drop-shadow(0 0 12px rgba(255, 216, 155, 0.65));
+  animation: pulseTrigger 2.2s infinite ease-in-out;
+}
+
+#advice-trigger:hover {
+  transform: scale(1.12);
+}
+
+#restart-trigger {
+  position: absolute;
+  bottom: 8%;
+  right: 8%;
+  z-index: 1000;
+  background: transparent;
+  border: none;
+  padding: 0;
+  width: 56px;
+  height: 56px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  outline: none;
+  opacity: 0;
+  transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+#restart-trigger svg {
+  width: 56px;
+  height: 56px;
+  color: #ffd89b;
+  filter: drop-shadow(0 0 10px rgba(255, 216, 155, 0.5));
+  animation: pulseTrigger 2.5s infinite ease-in-out;
+}
+
+#restart-trigger:hover {
+  transform: scale(1.12);
 }
 
 @keyframes pulseTrigger {
@@ -403,12 +467,36 @@ html, body {
     padding: 6px 10px; 
     font-size: 0.8rem; 
   }
+  #audio-toggle {
+    top: calc(2dvh + env(safe-area-inset-top));
+    right: calc(3vw + 75px);
+    width: 32px;
+    height: 32px;
+    padding: 6px;
+  }
+  #audio-toggle svg {
+    width: 16px;
+    height: 16px;
+  }
   
   #splash-trigger {
   position: absolute;
-  top: 62%; /* 🌟 Changed from bottom: 12dvh to sit beautifully under the text */
-  left: 50%;
-  transform: translate(-50%, -50%); /* 🌟 Keeps it perfectly centered on both axes */
+  top: calc(62% - 32px);
+  left: calc(50% - 32px);
+  z-index: 1000;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  outline: none;
+  display: none;
+  opacity: 0;
+  transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+#advice-trigger {
+  position: absolute;
+  top: calc(58% - 32px);
+  left: calc(50% - 32px);
   z-index: 1000;
   background: transparent;
   border: none;

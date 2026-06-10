@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qiellor-v2';
+const CACHE_NAME = 'qiellor-v3';
 const ASSETS = [
   '/',
   '/index.html',
@@ -8,7 +8,8 @@ const ASSETS = [
   '/couple_vertices.bin',
   '/tropea/Tropea Regular.otf',
   '/tropea/Tropea Regular.ttf',
-  '/icone.jpg'
+  '/icone.jpg',
+  '/ambient_piano.mp3'
 ];
 
 self.addEventListener('install', (e) => {

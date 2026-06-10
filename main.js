@@ -24,6 +24,12 @@ const PARTICLE_COUNT = (isMobileDevice || lowPowerCpu || memoryLimited)
 
 // Interaction flag locking global input mechanics during active prologue
 let isSplashActive = true;
+let isAdviceActive = false;
+
+// Initialize background audio loop
+const audio = new Audio('/ambient_piano.mp3');
+audio.loop = true;
+audio.volume = 0;
 
 // ========================================================
 // 2. HIGH PERFORMANCE PROGRAMMATIC ALPHA CIRCLING TEXTURE
@@ -61,24 +67,51 @@ const vertexShader = `
   uniform float uMotionTime;
   uniform float uAmbientTime;
   uniform float uIsMobile;
+  uniform vec3 uMousePos;
+  uniform float uRotationAngle;
+  uniform float uAdviceTransition;
+  uniform float uAdviceCloser;
   
   attribute vec3 aPositionCloud;
   attribute vec3 aPositionPeople;
   attribute vec3 aPositionGalaxy;
   attribute vec3 aPositionSplash;
+  attribute vec3 aPositionAdviceStart;
+  attribute vec3 aPositionAdviceEnd;
   attribute vec3 aExplodeDir;
   attribute float aGlowIntensity;
   attribute float aIsCosmicDust;
+  attribute float aIsAdviceShape;
   
   varying vec3 vWorldPos;
   varying float vGlow;
   varying float vIsDust;
   varying float vShineBoost; 
+  varying float vFadeScale;
 
   void main() {
     vIsDust = aIsCosmicDust;
-    vGlow = aGlowIntensity;
     vShineBoost = 1.0; 
+
+    float density = 1.0;
+    if (uSplashToCloud >= 1.0) {
+      density = mix(1.0, 0.35, uTransition);
+      if (uGalaxyExpand > 0.0) {
+        density = mix(0.35, 1.0, uGalaxyExpand);
+      }
+      if (uAdviceTransition > 0.0) {
+        density = mix(density, 1.0, uAdviceTransition);
+      }
+    }
+    float pHash = fract(sin(dot(aExplodeDir.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    float fadeScale = smoothstep(0.0, 0.15, density - pHash);
+
+    // Dampen splash text glow to make the particles sharp, distinct, and non-blurry
+    float splashBoost = uSplashDraw * (1.0 - uSplashToCloud);
+    vGlow = mix(aGlowIntensity, 0.1, splashBoost);
+    if (uAdviceTransition > 0.0) {
+      vGlow = mix(vGlow, 0.1, uAdviceTransition);
+    }
 
     if (uSplashToCloud > 0.22 && uSplashToCloud < 0.27) {
       gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
@@ -128,19 +161,54 @@ const vertexShader = `
         currentPos.x += sin(currentPos.y * 2.5 + uMotionTime) * 0.04;
         currentPos.y += cos(currentPos.x * 2.5 + uMotionTime) * 0.04;
       }
+      
+      if (uAdviceTransition > 0.0) {
+        vec3 advicePos = mix(aPositionAdviceStart, aPositionAdviceEnd, uAdviceCloser);
+        currentPos = mix(currentPos, advicePos, uAdviceTransition);
+      }
+      
+      if (uRotationAngle != 0.0) {
+        float rotFactor = 1.0 - uAdviceTransition;
+        if (rotFactor > 0.0) {
+          float zCenter = -13.0 - 82.0 * uGalaxyExpand;
+          float cosA = cos(uRotationAngle * rotFactor);
+          float sinA = sin(uRotationAngle * rotFactor);
+          float rx = currentPos.x * cosA - (currentPos.z - zCenter) * sinA;
+          float rz = currentPos.x * sinA + (currentPos.z - zCenter) * cosA + zCenter;
+          currentPos.x = rx;
+          currentPos.z = rz;
+        }
+      }
+      
+      // Interactive cursor gravitation wave displacement
+      vec3 toMouse = currentPos - uMousePos;
+      float distToMouse = length(toMouse);
+      if (distToMouse < 4.5) {
+        float force = (1.0 - distToMouse / 4.5) * 0.45;
+        currentPos += normalize(toMouse) * force;
+      }
     }
     
     vWorldPos = currentPos;
 
     vec4 mvPosition = modelViewMatrix * vec4(currentPos, 1.0);
     float sceneMultiplier = mix(75.0, 260.0, uGalaxyExpand);
+    if (uAdviceTransition > 0.0) {
+      sceneMultiplier = mix(sceneMultiplier, 75.0, uAdviceTransition);
+    }
     
     float compressionGlowBonus = 0.0;
     if (uSplashToCloud > 0.0 && uSplashToCloud < 0.35) {
       compressionGlowBonus = (1.0 - abs(uSplashToCloud - 0.25) / 0.25) * 14.0;
     }
 
-    float calculatedSize = (sceneMultiplier / -mvPosition.z) * (0.8 + (aGlowIntensity * 1.2) + compressionGlowBonus);
+    float splashSizeMultiplier = mix(1.0, 0.70, splashBoost);
+    float glowSizeFactor = mix(aGlowIntensity, 0.0, splashBoost);
+    if (uAdviceTransition > 0.0) {
+      splashSizeMultiplier = mix(splashSizeMultiplier, 0.55, uAdviceTransition);
+      glowSizeFactor = mix(glowSizeFactor, 0.0, uAdviceTransition);
+    }
+    float calculatedSize = (sceneMultiplier / -mvPosition.z) * (0.8 + (glowSizeFactor * 1.2) + compressionGlowBonus) * splashSizeMultiplier;
     
     float sizeReductionFactor = 1.0;
     if (uSplashToCloud > 0.0 && uSplashToCloud < 0.30) {
@@ -160,10 +228,21 @@ const vertexShader = `
       }
     }
 
+    // Smoothly fade out non-shape background particles during advice transition
+    float adviceFade = 1.0;
+    if (uAdviceTransition > 0.0) {
+      adviceFade = mix(1.0, aIsAdviceShape, uAdviceTransition);
+    }
+    
+    // Smoothly fade out particles that get too close to the camera (near-plane clipping)
+    float nearClipFade = smoothstep(0.0, 2.0, -mvPosition.z);
+    
+    vFadeScale = fadeScale * adviceFade * nearClipFade;
+
     // Dynamic Mobile Aspect protection sizing clamp
     float maxAllowedSize = (uIsMobile > 0.5) ? 24.0 : ((uSplashToCloud > 0.0 && uSplashToCloud < 1.0) ? 45.0 : 300.0);
 
-    gl_PointSize = clamp(calculatedSize * sizeReductionFactor, 0.0, maxAllowedSize) * uGlobalScale;
+    gl_PointSize = clamp(calculatedSize * sizeReductionFactor, 0.0, maxAllowedSize) * uGlobalScale * vFadeScale;
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
@@ -179,6 +258,7 @@ const fragmentShader = `
   varying vec3 vWorldPos;
   varying float vGlow;
   varying float vIsDust;
+  varying float vFadeScale;
 
   void main() {
     vec4 texMask = texture2D(map, gl_PointCoord);
@@ -209,7 +289,7 @@ const fragmentShader = `
     float mobileAlphaDampener = (uIsMobile > 0.5) ? 0.50 : 1.0;
     
     // Apply the sharpAlphaMask instead of the raw texMask.a
-    float finalAlpha = sharpAlphaMask * (0.65 + (vGlow * 0.35)) * mix(1.0, 0.35, vIsDust) * mobileAlphaDampener;
+    float finalAlpha = sharpAlphaMask * (0.65 + (vGlow * 0.35)) * mix(1.0, 0.35, vIsDust) * mobileAlphaDampener * vFadeScale;
     
     gl_FragColor = vec4(radiantColor, finalAlpha);
   }
@@ -301,9 +381,15 @@ function generateFontCoordinates(titleText, dateText, totalPoints) {
   
   ctx.font = '600 56px Tropea, serif';
   ctx.fillText(titleText, canvas.width / 2, canvas.height / 2 - 20);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.5;
+  ctx.strokeText(titleText, canvas.width / 2, canvas.height / 2 - 20);
   
   ctx.font = '600 36px Tropea, serif'; 
   ctx.fillText(dateText, canvas.width / 2, canvas.height / 2 + 45);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.0;
+  ctx.strokeText(dateText, canvas.width / 2, canvas.height / 2 + 45);
   
   const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const validPixels = [];
@@ -338,6 +424,194 @@ function generateFontCoordinates(titleText, dateText, totalPoints) {
   return mappedArray;
 }
 
+// Helper to sample coordinates from an offscreen 2D canvas for a text string
+function sampleTextCoordinates(text, fontSize, fontFamily) {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  
+  canvas.width = 500;
+  canvas.height = 160;
+  
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  
+  ctx.font = `600 ${fontSize}px ${fontFamily}`;
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+  
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.2;
+  ctx.strokeText(text, canvas.width / 2, canvas.height / 2);
+  
+  const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const pixels = [];
+  
+  for (let y = 0; y < canvas.height; y += 2) {
+    for (let x = 0; x < canvas.width; x += 2) {
+      const idx = (y * canvas.width + x) * 4;
+      if (imgData.data[idx] > 110) {
+        pixels.push({
+          x: x - canvas.width / 2,
+          y: -(y - canvas.height / 2)
+        });
+      }
+    }
+  }
+  return pixels;
+}
+
+// Generate coordinate arrays for State A (Start) and State B (End) for Këshilla e Artë
+function generateAdviceCoordinates(totalPoints) {
+  const coordsStart = new Float32Array(totalPoints * 3);
+  const coordsEnd = new Float32Array(totalPoints * 3);
+  const isAdviceShape = new Float32Array(totalPoints);
+  
+  // Sample text shapes
+  const allahFont = "'Amiri', 'Traditional Arabic', 'Sakkal Majalla', 'Microsoft Uighur', 'Arial', serif";
+  const albanianFont = "Tropea, serif";
+  
+  const pixelsAllah = sampleTextCoordinates("الله", 110, allahFont);
+  const pixelsUne = sampleTextCoordinates("Unë", 80, albanianFont);
+  const pixelsTi = sampleTextCoordinates("Ti", 80, albanianFont);
+  const pixelsMosHarro = sampleTextCoordinates("Mos Harro", 75, albanianFont);
+  
+  // Define layout locations in 3D Space (scaled down)
+  const V_top = new THREE.Vector3(0.0, 2.7, -13.0);
+  const V_left = new THREE.Vector3(-3.5, -3.0, -13.0);
+  const V_right = new THREE.Vector3(3.5, -3.0, -13.0);
+  
+  const posAllahCenter = new THREE.Vector3(0.0, 4.3, -13.0);
+  const posUneCenterA = new THREE.Vector3(-4.0, -4.1, -13.0);
+  const posTiCenterA = new THREE.Vector3(4.0, -4.1, -13.0);
+  const posMosHarroCenter = new THREE.Vector3(0.0, -5.3, -13.0);
+  
+  // Calculate State B centers for Une and Ti (moved 60% of the way along the edges towards Allah)
+  const vecLeftToTop = new THREE.Vector3().subVectors(V_top, V_left);
+  const vecRightToTop = new THREE.Vector3().subVectors(V_top, V_right);
+  
+  const posUneCenterB = new THREE.Vector3().copy(posUneCenterA).addScaledVector(vecLeftToTop, 0.60);
+  const posTiCenterB = new THREE.Vector3().copy(posTiCenterA).addScaledVector(vecRightToTop, 0.60);
+  
+  // Define particle segments:
+  // 40% of particles allocated for shapes, 60% for background ring
+  const shapePoints = Math.floor(totalPoints * 0.40);
+  
+  // Segment shapes:
+  // 1. Allah: 28% of shape points
+  // 2. Mos Harro: 22% of shape points
+  // 3. Une: 13% of shape points
+  // 4. Ti: 13% of shape points
+  // 5. Triangle outline: 24% of shape points
+  const pointsAllah = Math.floor(shapePoints * 0.28);
+  const pointsMosHarro = Math.floor(shapePoints * 0.22);
+  const pointsUne = Math.floor(shapePoints * 0.13);
+  const pointsTi = Math.floor(shapePoints * 0.13);
+  const pointsOutline = shapePoints - (pointsAllah + pointsMosHarro + pointsUne + pointsTi);
+  
+  const scaleAllah = 0.015;
+  const scaleUne = 0.0125;
+  const scaleTi = 0.0125;
+  const scaleMosHarro = 0.0135;
+  
+  for (let i = 0; i < totalPoints; i++) {
+    const i3 = i * 3;
+    
+    if (i < shapePoints) {
+      isAdviceShape[i] = 1.0;
+      
+      // Form the advice shapes!
+      if (i < pointsAllah) {
+        // 1. Allah
+        const p = pixelsAllah[i % pixelsAllah.length] || { x: 0, y: 0 };
+        const x = posAllahCenter.x + p.x * scaleAllah;
+        const y = posAllahCenter.y + p.y * scaleAllah;
+        const z = posAllahCenter.z;
+        coordsStart[i3] = coordsEnd[i3] = x;
+        coordsStart[i3 + 1] = coordsEnd[i3 + 1] = y;
+        coordsStart[i3 + 2] = coordsEnd[i3 + 2] = z;
+      } 
+      else if (i < pointsAllah + pointsMosHarro) {
+        // 2. Mos Harro
+        const idx = i - pointsAllah;
+        const p = pixelsMosHarro[idx % pixelsMosHarro.length] || { x: 0, y: 0 };
+        const x = posMosHarroCenter.x + p.x * scaleMosHarro;
+        const y = posMosHarroCenter.y + p.y * scaleMosHarro;
+        const z = posMosHarroCenter.z;
+        coordsStart[i3] = coordsEnd[i3] = x;
+        coordsStart[i3 + 1] = coordsEnd[i3 + 1] = y;
+        coordsStart[i3 + 2] = coordsEnd[i3 + 2] = z;
+      } 
+      else if (i < pointsAllah + pointsMosHarro + pointsUne) {
+        // 3. Une (State A = bottom-left, State B = shifted closer to top)
+        const idx = i - (pointsAllah + pointsMosHarro);
+        const p = pixelsUne[idx % pixelsUne.length] || { x: 0, y: 0 };
+        
+        // State A
+        coordsStart[i3] = posUneCenterA.x + p.x * scaleUne;
+        coordsStart[i3 + 1] = posUneCenterA.y + p.y * scaleUne;
+        coordsStart[i3 + 2] = posUneCenterA.z;
+        
+        // State B (pure translation mapping)
+        coordsEnd[i3] = posUneCenterB.x + p.x * scaleUne;
+        coordsEnd[i3 + 1] = posUneCenterB.y + p.y * scaleUne;
+        coordsEnd[i3 + 2] = posUneCenterB.z;
+      } 
+      else if (i < pointsAllah + pointsMosHarro + pointsUne + pointsTi) {
+        // 4. Ti (State A = bottom-right, State B = shifted closer to top)
+        const idx = i - (pointsAllah + pointsMosHarro + pointsUne);
+        const p = pixelsTi[idx % pixelsTi.length] || { x: 0, y: 0 };
+        
+        // State A
+        coordsStart[i3] = posTiCenterA.x + p.x * scaleTi;
+        coordsStart[i3 + 1] = posTiCenterA.y + p.y * scaleTi;
+        coordsStart[i3 + 2] = posTiCenterA.z;
+        
+        // State B (pure translation mapping)
+        coordsEnd[i3] = posTiCenterB.x + p.x * scaleTi;
+        coordsEnd[i3 + 1] = posTiCenterB.y + p.y * scaleTi;
+        coordsEnd[i3 + 2] = posTiCenterB.z;
+      } 
+      else {
+        // 5. Triangle Outline
+        const idx = i - (pointsAllah + pointsMosHarro + pointsUne + pointsTi);
+        const segment = idx % 3;
+        const segmentProgress = Math.random();
+        let pt = new THREE.Vector3();
+        
+        if (segment === 0) {
+          // Left Edge
+          pt.lerpVectors(V_left, V_top, segmentProgress);
+        } else if (segment === 1) {
+          // Right Edge
+          pt.lerpVectors(V_right, V_top, segmentProgress);
+        } else {
+          // Bottom Edge
+          pt.lerpVectors(V_left, V_right, segmentProgress);
+        }
+        
+        // Add tiny variance to make the lines look like natural cosmic gas
+        const variance = (Math.random() - 0.5) * 0.05;
+        coordsStart[i3] = coordsEnd[i3] = pt.x + variance;
+        coordsStart[i3 + 1] = coordsEnd[i3 + 1] = pt.y + variance;
+        coordsStart[i3 + 2] = coordsEnd[i3 + 2] = pt.z + (Math.random() - 0.5) * 0.05;
+      }
+    } 
+    else {
+      isAdviceShape[i] = 0.0;
+      
+      // Keep background particles in their deep galaxy positions (at Z = -95.0)
+      // This leaves them as a quiet, beautiful, distant starfield that doesn't get bloated.
+      coordsStart[i3]     = coordsEnd[i3]     = posGalaxy[i3];
+      coordsStart[i3 + 1] = coordsEnd[i3 + 1] = posGalaxy[i3 + 1];
+      coordsStart[i3 + 2] = coordsEnd[i3 + 2] = posGalaxy[i3 + 2];
+    }
+  }
+  
+  return { coordsStart, coordsEnd, isAdviceShape };
+}
+
 // ========================================================
 // 6. PIPELINES & INTERPOLATOR UNIFORM CONFIGURATIONS
 // ========================================================
@@ -351,6 +625,10 @@ const shaderUniforms = {
   uSplashToCloud: { value: 0.0 },
   uGlobalScale: { value: 1.0 },
   uIsMobile: { value: isMobileDevice ? 1.0 : 0.0 },
+  uMousePos: { value: new THREE.Vector3(9999.0, 9999.0, 9999.0) },
+  uRotationAngle: { value: 0.0 },
+  uAdviceTransition: { value: 0.0 },
+  uAdviceCloser: { value: 0.0 },
   map: { value: createCircleTexture() }
 };
 
@@ -371,12 +649,26 @@ camera.position.z = 5;
 const masterTimeline = anime.timeline({ autoplay: false, duration: 1000, easing: 'linear' });
 
 masterTimeline
-  .add({ targets: shaderUniforms.uTransition, value: 1.0, duration: 380, easing: 'easeOutCubic' }, 0)
-  .add({ targets: shaderUniforms.uColorPhase, value: 0.5, duration: 380, easing: 'easeInOutQuad' }, 0)
-  .add({ targets: camera.position, z: CONFIG.cameraCoupleZ, x: 0.0, duration: 300, easing: 'easeInOutQuad' }, 250)
-  .add({ targets: shaderUniforms.uGalaxyExpand, value: 1.0, duration: 370, easing: 'easeInExpo' }, 630)
-  .add({ targets: shaderUniforms.uColorPhase, value: 1.0, duration: 370, easing: 'easeOutQuad' }, 630)
-  .add({ targets: camera.position, z: CONFIG.cameraGalaxyZ, x: 0, duration: 370, easing: 'easeOutExpo' }, 630);
+  .add({ targets: shaderUniforms.uTransition, value: 1.0, duration: 350, easing: 'easeOutCubic' }, 0)
+  .add({ targets: shaderUniforms.uColorPhase, value: 0.5, duration: 350, easing: 'easeInOutQuad' }, 0)
+  .add({
+    targets: camera.position,
+    x: 0.0,
+    y: 0.0,
+    z: CONFIG.cameraCoupleZ,
+    duration: 250,
+    easing: 'easeOutQuad'
+  }, 100)
+  .add({ targets: shaderUniforms.uGalaxyExpand, value: 1.0, duration: 320, easing: 'easeInExpo' }, 680)
+  .add({ targets: shaderUniforms.uColorPhase, value: 1.0, duration: 320, easing: 'easeOutQuad' }, 680)
+  .add({
+    targets: camera.position,
+    x: 0.0,
+    y: 0.0,
+    z: CONFIG.cameraGalaxyZ,
+    duration: 320,
+    easing: 'easeOutExpo'
+  }, 680);
 
 // ========================================================
 // 7. INTERACTION HANDLERS & NAVIGATION SCROLL LOCKS
@@ -385,21 +677,21 @@ let targetProgress = 0, currentProgress = 0, touchStartY = 0;
 
 // FACT: Removing the 'isEnvelopeOpened' restriction lets scrolling outside work perfectly anytime
 window.addEventListener('wheel', (e) => {
-  if (isSplashActive) return; 
-  targetProgress = Math.max(0, Math.min(targetProgress + e.deltaY * 0.00065, 1));
+  if (isSplashActive || isAdviceActive) return; 
+  targetProgress = Math.max(0, Math.min(targetProgress + e.deltaY * 0.00028, 1));
 }, { passive: true });
 
 window.addEventListener('touchstart', (e) => {
-  if (isSplashActive) return;
+  if (isSplashActive || isAdviceActive) return;
   if (e.touches && e.touches.length > 0) touchStartY = e.touches[0].clientY;
 }, { passive: true });
 
 window.addEventListener('touchmove', (e) => {
-  if (isSplashActive) return;
+  if (isSplashActive || isAdviceActive) return;
   if (!e.touches || !e.touches.length) return;
   const currentY = e.touches[0].clientY;
   
-  const sensoryScale = isMobileDevice ? (1.5 / window.innerHeight) : 0.0013;
+  const sensoryScale = isMobileDevice ? (0.65 / window.innerHeight) : 0.0006;
   targetProgress = Math.max(0, Math.min(targetProgress + (touchStartY - currentY) * sensoryScale, 1));
   touchStartY = currentY;
 }, { passive: true });
@@ -606,15 +898,40 @@ function initializeEnvelopeEngine() {
         
         // Progress tracking remains preserved here so the background stays put!
         
-        if (prompt) {
-          prompt.style.display = 'flex';
-          anime({
-            targets: prompt,
-            opacity: 1,
-            translateY: 0,
-            duration: 300,
-            easing: 'easeOutQuad'
-          });
+        if (currentProgress >= 0.66) {
+          const adviceBtn = document.getElementById('advice-trigger');
+          if (adviceBtn && adviceBtn.style.display === 'none') {
+            if (prompt) {
+              anime({
+                targets: prompt,
+                opacity: 0,
+                translateY: -15,
+                duration: 300,
+                easing: 'easeOutQuad',
+                complete: () => { prompt.style.display = 'none'; }
+              });
+            }
+            
+            adviceBtn.style.display = 'flex';
+            anime({
+              targets: adviceBtn,
+              opacity: [0, 1],
+              scale: [0.4, 1],
+              duration: 700,
+              easing: 'easeOutBack'
+            });
+          }
+        } else {
+          if (prompt) {
+            prompt.style.display = 'flex';
+            anime({
+              targets: prompt,
+              opacity: 1,
+              translateY: 0,
+              duration: 300,
+              easing: 'easeOutQuad'
+            });
+          }
         }
       });
     }
@@ -624,6 +941,25 @@ function initializeEnvelopeEngine() {
 // ========================================================
 // 9. TICK RENDERING LOOP & LIFECYCLE MANAGEMENT
 // ========================================================
+const mouse = new THREE.Vector2(0, 0);
+const targetMouse3D = new THREE.Vector3(9999, 9999, 9999);
+const currentMouse3D = new THREE.Vector3(9999, 9999, 9999);
+let mouseActive = false;
+
+window.addEventListener('mousemove', (e) => {
+  mouseActive = true;
+  mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+});
+
+window.addEventListener('touchmove', (e) => {
+  if (e.touches && e.touches.length > 0) {
+    mouseActive = true;
+    mouse.x = (e.touches[0].clientX / window.innerWidth) * 2 - 1;
+    mouse.y = -(e.touches[0].clientY / window.innerHeight) * 2 + 1;
+  }
+}, { passive: true });
+
 const clock = new THREE.Clock();
 let isPageHidden = false; // <-- This ensures it is defined cleanly once
 let lastRenderTime = 0;
@@ -644,7 +980,7 @@ function loop(timestamp) {
   const elapsedTime = clock.getElapsedTime();
   currentProgress += (targetProgress - currentProgress) * 0.055;
   
-  if (!isSplashActive) {
+  if (!isSplashActive && !isAdviceActive) {
     masterTimeline.seek(currentProgress * 1000);
     updateInterfaceStates(currentProgress);
   }
@@ -652,10 +988,49 @@ function loop(timestamp) {
   shaderUniforms.uMotionTime.value = elapsedTime * 1.5;
   shaderUniforms.uAmbientTime.value = elapsedTime;
   
-  if (!isSplashActive && currentProgress > 0.65) {
-    sparkSystem.rotation.y = elapsedTime * 0.03; 
-    camera.lookAt(0, 0, CONFIG.galaxyCenterZ);
+  if (mouseActive) {
+    // Project mouse to 3D space at the current camera/particle Z-plane depth
+    const tempV = new THREE.Vector3(mouse.x, mouse.y, 0.5);
+    tempV.unproject(camera);
+    const dir = tempV.sub(camera.position).normalize();
+    
+    // Interpolate active Z plane depth between couple scene (-13) and galaxy scene (-95)
+    const activeZ = THREE.MathUtils.lerp(-13.0, -95.0, shaderUniforms.uGalaxyExpand.value);
+    const dist = (activeZ - camera.position.z) / dir.z;
+    targetMouse3D.copy(camera.position).add(dir.multiplyScalar(dist));
+    
+    // Smoothly ease the mouse position (fluid wave motion)
+    currentMouse3D.lerp(targetMouse3D, 0.05);
+    shaderUniforms.uMousePos.value.copy(currentMouse3D);
+  }
+  
+  if (!isSplashActive) {
+    // Calculate rotation angle (scroll-based couple rotation + time-based galaxy spin)
+    let rotationAngle = 0;
+    if (currentProgress > 0.35 && currentProgress <= 0.68) {
+      let t = (currentProgress - 0.35) / 0.33;
+      rotationAngle = t * Math.PI * 2; // Full 360 degree spin
+    } else if (currentProgress > 0.68) {
+      let blend = Math.min(1, (currentProgress - 0.68) / 0.25);
+      rotationAngle = Math.PI * 2 + elapsedTime * 0.03 * blend;
+    }
+    // Wrap rotation angle in 2*PI for numerical stability and high precision in shader
+    shaderUniforms.uRotationAngle.value = rotationAngle % (Math.PI * 2);
+    
+    // Interpolate focus depth between couple (-13) and galaxy (-95) to prevent camera jumps
+    let blend = 0;
+    if (currentProgress > 0.68) {
+      blend = Math.min(1, (currentProgress - 0.68) / 0.25);
+    }
+    let targetZ = THREE.MathUtils.lerp(CONFIG.coupleCenterZ, CONFIG.galaxyCenterZ, blend);
+    if (shaderUniforms.uAdviceTransition.value > 0.0) {
+      targetZ = THREE.MathUtils.lerp(targetZ, CONFIG.coupleCenterZ, shaderUniforms.uAdviceTransition.value);
+    }
+    
+    sparkSystem.rotation.y = 0; // Handled dynamically in vertex shader around system center
+    camera.lookAt(0, 0, targetZ);
   } else {
+    shaderUniforms.uRotationAngle.value = 0;
     sparkSystem.rotation.y = 0; 
     camera.lookAt(0, 0, CONFIG.coupleCenterZ);
   }
@@ -679,11 +1054,20 @@ document.addEventListener('DOMContentLoaded', () => {
   initializeEnvelopeEngine();
 
   document.fonts.ready.then(() => {
-    const freshSplashCoords = generateFontCoordinates("Për Onën Time", "08.06.2026", PARTICLE_COUNT);
+    const freshSplashCoords = generateFontCoordinates("Për Onën Time", "13.06.2026", PARTICLE_COUNT);
     geometry.setAttribute('aPositionSplash', new THREE.BufferAttribute(freshSplashCoords, 3));
     geometry.setAttribute('aIsCosmicDust', new THREE.BufferAttribute(isCosmicDust, 1));
     geometry.attributes.aPositionSplash.needsUpdate = true;
     geometry.attributes.aIsCosmicDust.needsUpdate = true;
+
+    // Generate Këshilla e Artë coordinates and set geometry attributes
+    const { coordsStart, coordsEnd, isAdviceShape } = generateAdviceCoordinates(PARTICLE_COUNT);
+    geometry.setAttribute('aPositionAdviceStart', new THREE.BufferAttribute(coordsStart, 3));
+    geometry.setAttribute('aPositionAdviceEnd', new THREE.BufferAttribute(coordsEnd, 3));
+    geometry.setAttribute('aIsAdviceShape', new THREE.BufferAttribute(isAdviceShape, 1));
+    geometry.attributes.aPositionAdviceStart.needsUpdate = true;
+    geometry.attributes.aPositionAdviceEnd.needsUpdate = true;
+    geometry.attributes.aIsAdviceShape.needsUpdate = true;
 
       anime.timeline()
         .add({
@@ -727,6 +1111,16 @@ document.addEventListener('DOMContentLoaded', () => {
         easing: 'easeInBack',
         complete: () => { triggerBtn.style.display = 'none'; }
       });
+
+      // Play and fade in ambient audio loop
+      audio.play().then(() => {
+        anime({
+          targets: audio,
+          volume: 0.45,
+          duration: 3500,
+          easing: 'linear'
+        });
+      }).catch(err => console.warn('Audio auto-play blocked:', err));
 
       // Defer heavy asset acquisition pipelines completely behind initial explicit interaction triggers
       fetch('/couple_vertices.bin')
@@ -778,7 +1172,6 @@ document.addEventListener('DOMContentLoaded', () => {
           for (let i = 0; i < PARTICLE_COUNT * 3; i++) { posPeople[i] = posCloud[i]; }
           geometry.attributes.aPositionPeople.needsUpdate = true;
         });
-
       anime.timeline()
         .add({
           targets: shaderUniforms.uSplashToCloud,
@@ -810,6 +1203,241 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const adviceTriggerBtn = document.getElementById('advice-trigger');
+  if (adviceTriggerBtn) {
+    adviceTriggerBtn.addEventListener('click', () => {
+      adviceTriggerBtn.style.pointerEvents = 'none';
+
+      // Hide advice button
+      anime({
+        targets: adviceTriggerBtn,
+        opacity: 0,
+        scale: 0.3,
+        duration: 350,
+        easing: 'easeInBack',
+        complete: () => { adviceTriggerBtn.style.display = 'none'; }
+      });
+
+      // Slide header and top toggles up and fade
+      anime({
+        targets: ['.main-header', '#quality-toggle', '#audio-toggle'],
+        opacity: 0,
+        translateY: -25,
+        duration: 800,
+        easing: 'easeOutQuad',
+        complete: (anim) => {
+          anim.animatables.forEach(a => a.target.style.display = 'none');
+        }
+      });
+
+      // Slide timeline nav right and fade
+      anime({
+        targets: '.timeline-nav',
+        opacity: 0,
+        translateX: 25,
+        duration: 800,
+        easing: 'easeOutQuad',
+        complete: (anim) => {
+          anim.animatables.forEach(a => a.target.style.display = 'none');
+        }
+      });
+
+      // Slide envelope down and fade
+      anime({
+        targets: '.envelope-container',
+        opacity: 0,
+        translateY: 25,
+        duration: 800,
+        easing: 'easeOutQuad',
+        complete: (anim) => {
+          anim.animatables.forEach(a => a.target.style.display = 'none');
+        }
+      });
+
+      // Disable further scroll interaction
+      isAdviceActive = true;
+
+      // Morph to advice constellation and fly camera in
+      const morphTimeline = anime.timeline({ easing: 'easeInOutCubic' });
+      morphTimeline
+        .add({
+          targets: shaderUniforms.uAdviceTransition,
+          value: 1.0,
+          duration: 3500,
+          easing: 'easeInOutQuad'
+        })
+        .add({
+          // Move camera back to the couple/advice Z plane
+          targets: camera.position,
+          x: 0.0,
+          y: 0.0,
+          z: CONFIG.cameraCoupleZ,
+          duration: 3000,
+          easing: 'easeInOutCubic'
+        }, 0)
+        .add({
+          // Move "Une" and "Ti" up towards Allah
+          targets: shaderUniforms.uAdviceCloser,
+          value: 1.0,
+          duration: 4000,
+          easing: 'easeOutQuart',
+          complete: () => {
+            const restartBtn = document.getElementById('restart-trigger');
+            if (restartBtn) {
+              restartBtn.style.display = 'flex';
+              anime({
+                targets: restartBtn,
+                opacity: [0, 1],
+                scale: [0.4, 1],
+                duration: 700,
+                easing: 'easeOutBack'
+              });
+            }
+          }
+        }, '+=500');
+    });
+  }
+
+  const restartTriggerBtn = document.getElementById('restart-trigger');
+  if (restartTriggerBtn) {
+    restartTriggerBtn.addEventListener('click', () => {
+      restartTriggerBtn.style.pointerEvents = 'none';
+
+      // Fade out restart button
+      anime({
+        targets: restartTriggerBtn,
+        opacity: 0,
+        scale: 0.3,
+        duration: 350,
+        easing: 'easeInBack',
+        complete: () => {
+          restartTriggerBtn.style.display = 'none';
+          restartTriggerBtn.style.pointerEvents = 'auto';
+        }
+      });
+
+      // Fade out ambient audio loop
+      anime({
+        targets: audio,
+        volume: 0,
+        duration: 1000,
+        easing: 'linear',
+        complete: () => {
+          audio.pause();
+          audio.currentTime = 0;
+        }
+      });
+
+      // Reset camera position and target (slower transition)
+      anime({
+        targets: camera.position,
+        x: 0,
+        y: 0,
+        z: 5,
+        duration: 3000,
+        easing: 'easeInOutQuad'
+      });
+
+      // Reset shader uniforms back to start (slower transition)
+      anime({
+        targets: [
+          shaderUniforms.uTransition,
+          shaderUniforms.uGalaxyExpand,
+          shaderUniforms.uColorPhase,
+          shaderUniforms.uSplashToCloud,
+          shaderUniforms.uAdviceTransition,
+          shaderUniforms.uAdviceCloser
+        ],
+        value: 0.0,
+        duration: 3000,
+        easing: 'easeInOutQuad'
+      });
+
+      anime({
+        targets: shaderUniforms.uSplashDraw,
+        value: 1.0,
+        duration: 3000,
+        easing: 'easeInOutQuad'
+      });
+
+      // Restore layout elements styles
+      const itemsToRestore = ['.main-header', '#quality-toggle', '#audio-toggle', '.timeline-nav', '.envelope-container'];
+      itemsToRestore.forEach(sel => {
+        const el = document.querySelector(sel);
+        if (el) {
+          el.style.display = '';
+          el.style.opacity = '0';
+          el.style.transform = '';
+          el.style.pointerEvents = 'none';
+        }
+      });
+
+      // Reset envelope states
+      const prompt = document.getElementById('scroll-prompt');
+      if (prompt) {
+        prompt.style.display = 'flex';
+        prompt.style.opacity = '1';
+        prompt.style.transform = '';
+      }
+      const envelope = document.getElementById('interactive-envelope');
+      if (envelope) {
+        envelope.classList.remove('is-open');
+        envelope.setAttribute('aria-expanded', 'false');
+      }
+      const card = document.getElementById('letter-card');
+      if (card) {
+        card.style.transform = '';
+        card.style.opacity = '0';
+        card.style.zIndex = '';
+      }
+      const flap = document.getElementById('envelope-flap');
+      if (flap) {
+        flap.style.transform = '';
+        flap.style.zIndex = '';
+      }
+      const envelopeBack = envelope?.querySelector('.envelope-back');
+      const envelopeFront = envelope?.querySelector('.envelope-front');
+      if (envelopeBack) envelopeBack.style.opacity = '1';
+      if (envelopeFront) envelopeFront.style.opacity = '1';
+
+      // Hide advice button if visible
+      const adviceBtn = document.getElementById('advice-trigger');
+      if (adviceBtn) {
+        adviceBtn.style.display = 'none';
+        adviceBtn.style.opacity = '0';
+        adviceBtn.style.transform = '';
+        adviceBtn.style.pointerEvents = 'auto';
+      }
+
+      // Show splash trigger again (delayed to after the slower morph transition completes)
+      const splashTriggerBtn = document.getElementById('splash-trigger');
+      if (splashTriggerBtn) {
+        splashTriggerBtn.style.display = 'flex';
+        splashTriggerBtn.style.pointerEvents = 'auto';
+        anime.set(splashTriggerBtn, { opacity: 0, scale: 0.4 });
+        anime({
+          targets: splashTriggerBtn,
+          opacity: 1,
+          scale: 1,
+          duration: 1000,
+          easing: 'easeOutBack',
+          delay: 2200
+        });
+      }
+
+      // Reset state variables
+      isSplashActive = true;
+      isAdviceActive = false;
+      isEnvelopeOpened = false;
+      envelopeAnimationRunning = false;
+      targetProgress = 0;
+      currentProgress = 0;
+
+      // Update dot index and letter active class
+      updateInterfaceStates(0);
+    });
+  }
+
   const qBtn = document.getElementById('quality-toggle');
   if (qBtn) {
     const originalPR = renderer.getPixelRatio();
@@ -827,6 +1455,27 @@ document.addEventListener('DOMContentLoaded', () => {
         shaderUniforms.uGlobalScale.value = 1.0;
       }
       renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  }
+
+  const audioBtn = document.getElementById('audio-toggle');
+  if (audioBtn) {
+    const soundOnIcon = audioBtn.querySelector('.audio-on-svg');
+    const soundOffIcon = audioBtn.querySelector('.audio-off-svg');
+    
+    audioBtn.addEventListener('click', () => {
+      const isMuted = audioBtn.getAttribute('aria-pressed') === 'true';
+      if (!isMuted) {
+        audioBtn.setAttribute('aria-pressed', 'true');
+        audio.muted = true;
+        if (soundOnIcon) soundOnIcon.style.display = 'none';
+        if (soundOffIcon) soundOffIcon.style.display = 'block';
+      } else {
+        audioBtn.setAttribute('aria-pressed', 'false');
+        audio.muted = false;
+        if (soundOnIcon) soundOnIcon.style.display = 'block';
+        if (soundOffIcon) soundOffIcon.style.display = 'none';
+      }
     });
   }
 });
