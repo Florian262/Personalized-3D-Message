@@ -490,6 +490,14 @@ function initializeEnvelopeEngine() {
 
   if (!envelope || !flap || !card || !envelopeBack || !envelopeFront || !letterViewport) return;
 
+  // Prevent scrolling gestures on the letter from bubbling up to the window and scrolling the 3D background
+  const stopScrollPropagation = (e) => {
+    e.stopPropagation();
+  };
+  letterViewport.addEventListener('wheel', stopScrollPropagation, { passive: true });
+  letterViewport.addEventListener('touchstart', stopScrollPropagation, { passive: true });
+  letterViewport.addEventListener('touchmove', stopScrollPropagation, { passive: true });
+
   // Track 1: Click to Open (Only works when envelope is completely closed)
   envelope.addEventListener('click', (e) => {
     if (envelopeAnimationRunning || isSplashActive) return;
@@ -702,6 +710,14 @@ document.addEventListener('DOMContentLoaded', () => {
     triggerBtn.addEventListener('click', () => {
       if (!isSplashActive) return;
       triggerBtn.style.pointerEvents = 'none';
+
+      // Request Fullscreen if supported
+      const docEl = document.documentElement;
+      if (docEl.requestFullscreen) {
+        docEl.requestFullscreen().catch(() => {});
+      } else if (docEl.webkitRequestFullscreen) {
+        docEl.webkitRequestFullscreen().catch(() => {});
+      }
 
       anime({
         targets: triggerBtn,
