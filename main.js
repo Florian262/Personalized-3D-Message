@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import anime from 'animejs';
 
 // ========================================================
@@ -620,7 +619,6 @@ function initializeEnvelopeEngine() {
 const clock = new THREE.Clock();
 let isPageHidden = false; // <-- This ensures it is defined cleanly once
 let lastRenderTime = 0;
-const fpsThreshold30 = 1 / 30; // Strict 30 FPS thermal/battery throttling delta for phones
 
 
 function loop(timestamp) {
@@ -715,72 +713,55 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       // Defer heavy asset acquisition pipelines completely behind initial explicit interaction triggers
-      const gltfLoader = new GLTFLoader();
-      gltfLoader.load('/holding_hands_couple_in_a_casual_walk.glb', 
-        (gltf) => {
-          let modelVertices = [];
-          gltf.scene.traverse((child) => {
-            if (child.isMesh) {
-              child.updateMatrixWorld(true);
-              const positionAttribute = child.geometry.attributes.position;
-              if (positionAttribute) {
-                const localVertex = new THREE.Vector3();
-                for (let i = 0; i < positionAttribute.count; i++) {
-                  localVertex.fromBufferAttribute(positionAttribute, i);
-                  localVertex.applyMatrix4(child.matrixWorld);
-                  modelVertices.push(localVertex.x, localVertex.y, localVertex.z);
-                }
-              }
-            }
-          });
-
+      fetch('/couple_vertices.bin')
+        .then(response => response.arrayBuffer())
+        .then(buffer => {
+          const modelVertices = new Float32Array(buffer);
           const totalMeshPoints = modelVertices.length / 3;
 
-// Dedicate 75% of your available particle pool directly to forming the characters
-const bodyParticlesTarget = Math.floor(PARTICLE_COUNT * 0.75); 
+          // Dedicate 75% of your available particle pool directly to forming the characters
+          const bodyParticlesTarget = Math.floor(PARTICLE_COUNT * 0.75); 
 
-for (let i = 0; i < PARTICLE_COUNT; i++) {
-  const i3 = i * 3;
-  
-  if (i < bodyParticlesTarget) {
-    // FIX: Calculate a uniform stride to sample from the ENTIRE model array evenly
-    // This guarantees both figures receive equal particle density on any screen size!
-    const samplePercentage = i / bodyParticlesTarget;
-    const sampleIndex = Math.floor(samplePercentage * totalMeshPoints) * 3;
-    
-    posPeople[i3]     = modelVertices[sampleIndex] * 4.2;        
-    posPeople[i3 + 1] = modelVertices[sampleIndex + 1] * 4.2 - 3.2;  
-    posPeople[i3 + 2] = modelVertices[sampleIndex + 2] * 4.2 - 13.0; 
-    
-    // Maintain our sharp mobile glowing core profiles
-    if (posPeople[i3 + 1] > -1.2 && posPeople[i3 + 1] < 1.2) {
-      glowIntensity[i] = isMobileDevice ? 0.38 : 0.95;
-    } else {
-      glowIntensity[i] = 0.15;
-    }
-  } else {
-    // The remaining 25% of particles form the beautiful atmospheric cosmic background ring
-    const ringAngle = Math.random() * Math.PI * 2;
-    const ringRad = 4.0 + Math.pow(Math.random(), 1.5) * 5.0; 
-    
-    posPeople[i3]     = Math.cos(ringAngle) * ringRad;
-    posPeople[i3 + 1] = (Math.random() - 0.5) * 0.7 + (Math.sin(ringAngle) * 1.5) - 0.5; 
-    posPeople[i3 + 2] = Math.sin(ringAngle) * ringRad - 13.0;
-    glowIntensity[i]  = Math.random() > 0.94 ? 0.85 : 0.25;
-  }
-}
+          for (let i = 0; i < PARTICLE_COUNT; i++) {
+            const i3 = i * 3;
+            
+            if (i < bodyParticlesTarget) {
+              // FIX: Calculate a uniform stride to sample from the ENTIRE model array evenly
+              // This guarantees both figures receive equal particle density on any screen size!
+              const samplePercentage = i / bodyParticlesTarget;
+              const sampleIndex = Math.floor(samplePercentage * totalMeshPoints) * 3;
+              
+              posPeople[i3]     = modelVertices[sampleIndex] * 4.2;        
+              posPeople[i3 + 1] = modelVertices[sampleIndex + 1] * 4.2 - 3.2;  
+              posPeople[i3 + 2] = modelVertices[sampleIndex + 2] * 4.2 - 13.0; 
+              
+              // Maintain our sharp mobile glowing core profiles
+              if (posPeople[i3 + 1] > -1.2 && posPeople[i3 + 1] < 1.2) {
+                glowIntensity[i] = isMobileDevice ? 0.38 : 0.95;
+              } else {
+                glowIntensity[i] = 0.15;
+              }
+            } else {
+              // The remaining 25% of particles form the beautiful atmospheric cosmic background ring
+              const ringAngle = Math.random() * Math.PI * 2;
+              const ringRad = 4.0 + Math.pow(Math.random(), 1.5) * 5.0; 
+              
+              posPeople[i3]     = Math.cos(ringAngle) * ringRad;
+              posPeople[i3 + 1] = (Math.random() - 0.5) * 0.7 + (Math.sin(ringAngle) * 1.5) - 0.5; 
+              posPeople[i3 + 2] = Math.sin(ringAngle) * ringRad - 13.0;
+              glowIntensity[i]  = Math.random() > 0.94 ? 0.85 : 0.25;
+            }
+          }
 
-// Push updates directly back onto the GPU layers
-geometry.attributes.aPositionPeople.needsUpdate = true;
-geometry.attributes.aGlowIntensity.needsUpdate = true;
-        },
-        undefined,
-        (error) => {
-          console.warn("GLTF fallback triggered:", error);
+          // Push updates directly back onto the GPU layers
+          geometry.attributes.aPositionPeople.needsUpdate = true;
+          geometry.attributes.aGlowIntensity.needsUpdate = true;
+        })
+        .catch((error) => {
+          console.warn("Binary fallback triggered:", error);
           for (let i = 0; i < PARTICLE_COUNT * 3; i++) { posPeople[i] = posCloud[i]; }
           geometry.attributes.aPositionPeople.needsUpdate = true;
-        }
-      );
+        });
 
       anime.timeline()
         .add({
@@ -838,9 +819,15 @@ geometry.attributes.aGlowIntensity.needsUpdate = true;
 requestAnimationFrame(loop);
 // STRAY EXTRA CLOSING BRACKET REMOVED FROM HERE
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js')
-      .then(reg => console.log('Service Worker registered successfully.'))
-      .catch(err => console.error('Service Worker registration failed:', err));
-  });
+  // Disable service worker in Vite dev server to prevent MIME type mismatch of style.css (served as JS for HMR)
+  const isViteDev = !!document.querySelector('script[src="/@vite/client"]');
+  if (!isViteDev) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js')
+        .then(reg => console.log('Service Worker registered successfully.'))
+        .catch(err => console.error('Service Worker registration failed:', err));
+    });
+  } else {
+    console.log('Vite Dev Server detected: skipping Service Worker registration to preserve HMR and CSS styling.');
+  }
 }

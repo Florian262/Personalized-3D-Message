@@ -10,16 +10,20 @@
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght=300;400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#030308">
 
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Udhëtimi Ynë">
-  <link rel="apple-touch-icon" href="/icone.png">
+  <link rel="apple-touch-icon" href="/icone.jpg">
 </head>
 <body>
+  <!-- Invisible helper text to ensure preloaded font is registered as "used" immediately by Chrome's layout engine -->
+  <div style="font-family: 'Tropea'; position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; overflow: hidden;" aria-hidden="true">.</div>
+
   <div id="experience-container">
     
     <button id="splash-trigger" aria-label="Nis Udhëtimin" title="Kliko për të filluar">
