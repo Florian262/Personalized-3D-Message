@@ -24,6 +24,232 @@
   <!-- Invisible helper text to ensure preloaded font is registered as "used" immediately by Chrome's layout engine -->
   <div style="font-family: 'Tropea'; position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; overflow: hidden;" aria-hidden="true">.</div>
 
+  <!-- Configuration Overlay (Landing Page) -->
+  <div id="config-overlay" class="config-overlay">
+    
+    <!-- Navbar -->
+    <header class="landing-navbar">
+      <div class="nav-logo">
+        <span class="logo-star">✦</span> Qiellor
+      </div>
+      <div class="nav-links">
+        <span class="nav-desc" id="lbl-navDesc">Udhëtimi ynë i shkruar në yje</span>
+      </div>
+    </header>
+
+    <!-- Landing Body -->
+    <main class="landing-body">
+      <div class="landing-hero-grid">
+        
+        <!-- Hero Left: Branding copy and features -->
+        <div class="hero-left-intro">
+          <span class="hero-badge">✦ Përjetësi e Shkruar në Yje</span>
+          <h1 class="hero-title-main" id="lbl-heroTitleMain">Dhuroni një Eksperiencë Magjike 3D</h1>
+          <p class="hero-desc-main" id="lbl-heroDescMain">
+            Krijoni një rrugëtim celestial unik për njeriun tuaj të zemrës. Personalizoni mesazhet, shkruani letrën tuaj sekrete brenda zarfit dhe përcaktoni fjalët e fundit që do të ndriçojnë si yjësi 3D në hapësirë.
+          </p>
+          
+          <div class="features-list">
+            <div class="feature-item">
+              <span class="feature-icon">✨</span>
+              <div class="feature-text">
+                <h4 id="lbl-featTitle1">Yjësi 3D Ndërvepruese</h4>
+                <p id="lbl-featDesc1">Fjalët tuaja të dashurisë do të formohen nga mijëra grimca ndriçuese në hapësirën 3D.</p>
+              </div>
+            </div>
+            
+            <div class="feature-item">
+              <span class="feature-icon">✉️</span>
+              <div class="feature-text">
+                <h4 id="lbl-featTitle2">Zarf & Letër Sekrete</h4>
+                <p id="lbl-featDesc2">Një zarf i punuar me detaje që mund të hapet për të zbuluar kapitujt e historisë suaj.</p>
+              </div>
+            </div>
+            
+            <div class="feature-item">
+              <span class="feature-icon">🔗</span>
+              <div class="feature-text">
+                <h4 id="lbl-featTitle3">Shpërndarje pa Server</h4>
+                <p id="lbl-featDesc3">E gjithë dhurata ruhet brenda një linku të thjeshtë që mund t'ia dërgoni partnerit tuaj në WhatsApp apo Instagram.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Hero Right: Customizer Card -->
+        <div class="hero-right-card">
+          <div class="config-card">
+            <h1 class="config-title" id="lbl-title">Krijo Udhëtimin Tënd</h1>
+            <p class="config-subtitle" id="lbl-subtitle">Personalizo mesazhet dhe 3D yjësitë për njeriun tënd të zemrës.</p>
+            
+            <!-- Top controls for language, preset & religion selection -->
+            <div class="config-global-controls">
+              <div class="control-group">
+                <label id="lbl-langLabel">Gjuha / Language</label>
+                <div class="toggle-buttons" id="lang-toggles">
+                  <button class="toggle-btn active" data-lang="sq">Shqip</button>
+                  <button class="toggle-btn" data-lang="en">English</button>
+                </div>
+              </div>
+              
+              <div class="control-group">
+                <label id="lbl-presetLabel">Zgjidh Shabllonin</label>
+                <div class="toggle-buttons" id="preset-toggles">
+                  <button class="toggle-btn active" data-preset="anniversary" id="lbl-optAnniversary">Përvjetor</button>
+                  <button class="toggle-btn" data-preset="birthday" id="lbl-optBirthday">Ditëlindje</button>
+                </div>
+              </div>
+              
+              <div class="control-group">
+                <label id="lbl-themeLabel">Tema Shpirtërore / Theme</label>
+                <div class="toggle-buttons" id="religion-toggles">
+                  <button class="toggle-btn active" data-religion="muslim">Muslim</button>
+                  <button class="toggle-btn" data-religion="christian">Christian</button>
+                  <button class="toggle-btn" data-religion="none">General</button>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Tabs Navigation -->
+            <div class="config-tabs-nav">
+              <button class="tab-nav-btn active" data-tab="tab-intro" id="lbl-tabIntro">1. Intro</button>
+              <button class="tab-nav-btn" data-tab="tab-story" id="lbl-tabStory">2. Story</button>
+              <button class="tab-nav-btn" data-tab="tab-3d" id="lbl-tab3d">3. 3D & Verse</button>
+            </div>
+            
+            <!-- Tab Content: Intro & Welcome -->
+            <div class="tab-content active" id="tab-intro">
+              <div class="input-grid">
+                <div class="input-field">
+                  <label id="lbl-splashTitle">Titulli në Splash (3D)</label>
+                  <input type="text" id="input-splashTitle" maxlength="20" placeholder="Për Onën Time">
+                  <span class="char-counter"><span id="count-splashTitle">0</span>/20</span>
+                </div>
+                <div class="input-field">
+                  <label id="lbl-splashDate">Data në Splash (3D)</label>
+                  <input type="text" id="input-splashDate" maxlength="20" placeholder="13.06.2026">
+                  <span class="char-counter"><span id="count-splashDate">0</span>/20</span>
+                </div>
+                <div class="input-field full-width">
+                  <label id="lbl-headerTitle">Titulli Kryesor i Faqes</label>
+                  <input type="text" id="input-headerTitle" placeholder="Udhëtimi Ynë Qiellor">
+                </div>
+                <div class="input-field full-width">
+                  <label id="lbl-headerSubtitle">Nëntitulli i Faqes</label>
+                  <input type="text" id="input-headerSubtitle" placeholder="Një udhëtim i shkruar në yje...">
+                </div>
+              </div>
+            </div>
+            
+            <!-- Tab Content: Timeline & Story Card -->
+            <div class="tab-content" id="tab-story">
+              <div class="input-grid">
+                <div class="input-field third-width">
+                  <label id="lbl-step1">Hapi 1 Dot</label>
+                  <input type="text" id="input-step1" placeholder="Fillimi">
+                </div>
+                <div class="input-field third-width">
+                  <label id="lbl-step2">Hapi 2 Dot</label>
+                  <input type="text" id="input-step2" placeholder="Pjekuria">
+                </div>
+                <div class="input-field third-width">
+                  <label id="lbl-step3">Hapi 3 Dot</label>
+                  <input type="text" id="input-step3" placeholder="Premtimi">
+                </div>
+                <div class="input-field full-width">
+                  <label id="lbl-story1">Tregimi - Skena 1 (Fillimi)</label>
+                  <textarea id="input-story1" rows="3" placeholder="Shkruaj rreth fillimeve tuaja..."></textarea>
+                </div>
+                <div class="input-field full-width">
+                  <label id="lbl-story2">Tregimi - Skena 2 (Pjekuria)</label>
+                  <textarea id="input-story2" rows="3" placeholder="Shkruaj rreth si jeni pjekur bashkë..."></textarea>
+                </div>
+                <div class="input-field full-width">
+                  <label id="lbl-story3Title">Letra - Skena 3 Titulli Climax</label>
+                  <input type="text" id="input-story3Title" placeholder="Gëzuar Ditëlindjen, Jeta Ime!">
+                </div>
+                <div class="input-field full-width">
+                  <label id="lbl-story3Body">Letra - Skena 3 Mesazhi Climax</label>
+                  <textarea id="input-story3Body" rows="3" placeholder="Shkruaj pjesën përmbyllëse të letrës..."></textarea>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Tab Content: 3D Advice & Verses -->
+            <div class="tab-content" id="tab-3d">
+              <div class="input-grid">
+                <div class="input-field full-width">
+                  <label id="lbl-quoteText">Teksti i Citimit / Vargut</label>
+                  <textarea id="input-quoteText" rows="3" placeholder="P.sh. varg nga Bibla ose Kurani..."></textarea>
+                </div>
+                <div class="input-field full-width">
+                  <label id="lbl-quoteRef">Referenca e Citimit</label>
+                  <input type="text" id="input-quoteRef" placeholder="— Kuran, Er-Rum: 21 ose — 1 Korintasve 13:4">
+                </div>
+                
+                <div class="full-width-title" id="lbl-constTitle">3D Yjësia (Advice Constellation Shape Words)</div>
+                <p class="field-desc" id="lbl-constDesc">Këto 4 fjalë do të formojnë formën e fundit yjore 3D. Përdor fjalë të shkurtra (max 10-15 shkronja).</p>
+                
+                <div class="input-field quarter-width">
+                  <label id="lbl-wordTop">Fjala Lart (Top)</label>
+                  <input type="text" id="input-wordTop" maxlength="10" placeholder="Dashuri">
+                  <span class="char-counter"><span id="count-wordTop">0</span>/10</span>
+                </div>
+                <div class="input-field quarter-width">
+                  <label id="lbl-wordLeft">Fjala Majtas (Left)</label>
+                  <input type="text" id="input-wordLeft" maxlength="10" placeholder="Unë">
+                  <span class="char-counter"><span id="count-wordLeft">0</span>/10</span>
+                </div>
+                <div class="input-field quarter-width">
+                  <label id="lbl-wordRight">Fjala Djathtas (Right)</label>
+                  <input type="text" id="input-wordRight" maxlength="10" placeholder="Ti">
+                  <span class="char-counter"><span id="count-wordRight">0</span>/10</span>
+                </div>
+                <div class="input-field quarter-width">
+                  <label id="lbl-wordBottom">Fjala Poshtë (Bottom)</label>
+                  <input type="text" id="input-wordBottom" maxlength="15" placeholder="Përgjithmonë">
+                  <span class="char-counter"><span id="count-wordBottom">0</span>/15</span>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Footer actions -->
+            <div class="config-actions">
+              <button id="btn-share" class="action-btn secondary-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" style="margin-right: 8px;">
+                  <circle cx="18" cy="5" r="3" />
+                  <circle cx="6" cy="12" r="3" />
+                  <circle cx="18" cy="19" r="3" />
+                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                  <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                </svg>
+                <span class="btn-text" id="lbl-btnShare">Kopjo Linkun e Shpërndarjes</span>
+              </button>
+              <button id="btn-launch" class="action-btn primary-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" style="margin-right: 8px;">
+                  <polygon points="5 3 19 12 5 21 5 3" />
+                </svg>
+                <span class="btn-text" id="lbl-btnLaunch">Nis Udhëtimin</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="landing-footer">
+      <div class="footer-content">
+        <p id="lbl-footerText">&copy; 2026 Udhëtimi Ynë Qiellor. Të gjitha të drejtat të rezervuara.</p>
+        <div class="footer-links">
+          <span class="privacy-note" id="lbl-privacyNote">🔒 Privatësi e plotë: Të dhënat tuaja nuk ruhen në asnjë server.</span>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
   <div id="experience-container">
     
     <button id="splash-trigger" aria-label="Nis Udhëtimin" title="Kliko për të filluar">
@@ -128,6 +354,37 @@
         <div id="envelope-flap" class="envelope-top-flap"></div>
       </div>
 
+    </div>
+  </div>
+
+  <!-- Screen 1: Orientation Helper Overlay -->
+  <div id="orientation-helper" class="helper-overlay" style="display: none;">
+    <div class="helper-content">
+      <div class="phone-rotate-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 0 0 6 3.75v16.5a2.25 2.25 0 0 0 2.25 2.25h7.5A2.25 2.25 0 0 0 18 20.25V3.75a2.25 2.25 0 0 0-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-6 15h9" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l3 3m0 0l-3 3m3-3H12" />
+        </svg>
+      </div>
+      <p class="helper-title">Kthejeni Telefonin Anash</p>
+      <p class="helper-desc">Për një eksperiencë më të mirë 3D celestial.</p>
+      <p class="helper-desc-en">Please rotate your device sideways for the best 3D celestial experience.</p>
+      <span class="helper-bypass-btn">Kliko për ta anashkaluar / Tap to bypass</span>
+    </div>
+  </div>
+
+  <!-- Screen 2: Scroll Gesture Guide Overlay -->
+  <div id="scroll-tutorial" class="helper-overlay" style="display: none; pointer-events: none;">
+    <div class="helper-content tutorial-mode">
+      <div class="scroll-mouse-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="5" y="2" width="14" height="20" rx="7" />
+          <path d="M12 6v4" class="mouse-wheel-line" />
+        </svg>
+      </div>
+      <p class="helper-title">Udhëto nëpër Kohë</p>
+      <p class="helper-desc">Rrëshqitni lart ose poshtë për të lëvizur nëpër faza.</p>
+      <p class="helper-desc-en">Scroll or swipe up/down to travel between timeline stages.</p>
     </div>
   </div>
 

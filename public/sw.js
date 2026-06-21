@@ -38,7 +38,7 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   e.respondWith(
-    caches.match(e.request).then((response) => {
+    caches.match(e.request, { ignoreSearch: true }).then((response) => {
       return response || fetch(e.request);
     })
   );
