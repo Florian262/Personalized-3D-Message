@@ -34,3 +34,7 @@ Thumbs.db
 # Agent files & internal assets
 Skill/
 .agent/
+
+# Design tips reference file
+6_design_tips.txt
+
